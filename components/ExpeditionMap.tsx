@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { FullscreenControl, Layer, Marker, NavigationControl, Source, type MapRef } from '@vis.gl/react-mapbox'
 import type { Hike } from '@/lib/hikes'
 import hikeRoutes from '@/lib/generated/hike-routes.json'
-import { ArrowDown } from 'lucide-react'
 import 'mapbox-gl/dist/mapbox-gl.css'
 
 /** What the map should frame: one hike, a region's hikes, or the whole globe. */
@@ -19,7 +18,6 @@ interface ExpeditionMapProps {
   selectedHike: Hike | null
   destination: MapDestination
   onSelect: (hike: Hike) => void
-  onDetails: (hike: Hike) => void
 }
 
 type LngLat = [number, number]
@@ -47,17 +45,17 @@ function boundsOf(hikes: Hike[]): [LngLat, LngLat] {
   return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]]
 }
 
-function frame(map: MapRef, { hikes, world }: MapDestination, animate: boolean) {
-  const duration = animate ? 4200 : 0
+function frame(map: MapRef, { hikes, world }: MapDestination, duration: number) {
   const narrow = map.getContainer().clientWidth < 640
   if (world) {
     map.flyTo({ center: [WORLD.longitude, WORLD.latitude], zoom: narrow ? 0.9 : WORLD.zoom, pitch: 0, bearing: 0, duration })
     return
   }
-  // Leave room for the controls. Tilting pushes the near end of a route down, so pad the bottom more.
+  // Leave room for the controls and, in a region, the marker names. Tilting pushes the near end down, so pad the bottom more.
   const single = hikes.length === 1
+  const side = single ? 72 : 130
   map.fitBounds(boundsOf(hikes), {
-    padding: narrow ? { top: 48, right: 52, bottom: 64, left: 36 } : { top: 56, right: 72, bottom: 88, left: 72 },
+    padding: narrow ? { top: 48, right: single ? 52 : 76, bottom: 64, left: single ? 36 : 76 } : { top: 56, right: side, bottom: 88, left: side },
     maxZoom: single ? 15.5 : 13,
     pitch: single ? 50 : 30,
     bearing: 0,
@@ -65,15 +63,17 @@ function frame(map: MapRef, { hikes, world }: MapDestination, animate: boolean) 
   })
 }
 
-export default function ExpeditionMap({ hikes, selectedHike, destination, onSelect, onDetails }: ExpeditionMapProps) {
+export default function ExpeditionMap({ hikes, selectedHike, destination, onSelect }: ExpeditionMapProps) {
   const mapRef = useRef<MapRef>(null)
-  const lastFlight = useRef<number | null>(null)
+  const lastFlight = useRef<MapDestination | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
   const allRoutes = useMemo(() => routeFeatures(hikes), [hikes])
   // Up close, markers on other continents would be projected over the terrain, so leave them out.
   const country = destination.world ? null : destination.hikes[0]?.country
   const markers = country ? hikes.filter(hike => hike.country === country) : hikes
+  // With a whole region in view there is room to name every hike.
+  const labelAll = !selectedHike && !destination.world
   const activeRoute = useMemo(() => routeFeatures(selectedHike ? [selectedHike] : []), [selectedHike])
   // Open on the first destination so the map doesn't start on a globe and then move.
   const [initialView] = useState(() => destination.world ? WORLD : { bounds: boundsOf(destination.hikes), fitBoundsOptions: { padding: 40, maxZoom: 15 } })
@@ -91,9 +91,12 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
   }, [status, attempt])
 
   useEffect(() => {
-    if (status !== 'ready' || !mapRef.current || lastFlight.current === destination.requestId) return
-    frame(mapRef.current, destination, lastFlight.current !== null)
-    lastFlight.current = destination.requestId
+    if (status !== 'ready' || !mapRef.current || lastFlight.current?.requestId === destination.requestId) return
+    const from = lastFlight.current
+    // Quick hops between neighbors, a longer flight across the globe, none on first load.
+    const nearby = from?.hikes[0]?.country === destination.hikes[0]?.country
+    frame(mapRef.current, destination, !from ? 0 : nearby ? 1400 : 2600)
+    lastFlight.current = destination
   }, [status, destination])
 
   const retry = () => {
@@ -103,8 +106,7 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
   }
 
   return (
-    <>
-    <div className="relative h-[460px] sm:h-[580px] bg-[#F2F0E5] dark:bg-[#1C1B1A]">
+    <div className="relative h-full bg-[#F2F0E5] dark:bg-[#1C1B1A]">
       {status !== 'error' && (
         <Map
           key={attempt}
@@ -118,7 +120,8 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
           mapboxAccessToken={MAPBOX_TOKEN}
           terrain={{ source: 'terrain', exaggeration: 1.2 }}
           maxPitch={75}
-          scrollZoom={false}
+          // Plain scrolling and one-finger swipes move the page; pinch or Cmd/Ctrl+scroll zooms the map.
+          cooperativeGestures
         >
           <Source id="terrain" type="raster-dem" url={TERRAIN_URL} tileSize={512} maxzoom={14} />
           <Source id="routes" type="geojson" data={allRoutes}>
@@ -134,8 +137,9 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
             const active = selectedHike?.num === hike.num
             return (
               <Marker key={hike.num} longitude={hike.lng} latitude={hike.lat} anchor="center" style={{ zIndex: active ? 1 : 0 }}>
-                <button type="button" aria-label={`Show ${hike.name} on the map`} aria-pressed={active} onClick={event => { event.stopPropagation(); onSelect(hike) }} className="group grid h-9 w-9 place-items-center rounded-full">
+                <button type="button" aria-label={`Show ${hike.name} on the map`} aria-pressed={active} onClick={event => { event.stopPropagation(); onSelect(hike) }} className="group relative grid h-9 w-9 place-items-center rounded-full">
                   <span className={`block rounded-full border-2 shadow-md transition-transform group-hover:scale-125 ${active ? 'h-4 w-4 border-[#100F0F] bg-[#FFC247]' : 'h-3 w-3 border-[#100F0F]/70 bg-white'}`} />
+                  <span className={`pointer-events-none absolute left-1/2 top-full -mt-1 -translate-x-1/2 whitespace-nowrap rounded bg-[#100F0F]/80 px-2 py-0.5 font-sans text-xs font-medium text-white ${active || labelAll ? '' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`}>{hike.name}</span>
                 </button>
               </Marker>
             )
@@ -146,26 +150,10 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
       {status === 'error' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
           <p className="text-lg font-semibold">The map couldn&apos;t load.</p>
-          <p className="text-sm text-[#6F6E69] dark:text-[#878580]">You can still browse the hikes and photos below.</p>
+          <p className="text-sm text-[#6F6E69] dark:text-[#878580]">You can still browse the hikes and photos.</p>
           <button type="button" onClick={retry} className="text-sm rounded-full border border-[#C8C6BA] dark:border-[#575653] px-4 py-1.5 hover:bg-[#E6E4D9]/50 dark:hover:bg-[#282726]">Try again</button>
         </div>
       )}
     </div>
-    <div className="flex min-h-[4.25rem] flex-wrap items-center justify-between gap-x-6 gap-y-1 px-4 py-3" aria-live="polite">
-      {selectedHike ? (
-        <>
-          <div className="min-w-0">
-            <h3 className="text-base font-semibold leading-snug">{selectedHike.name}</h3>
-            <p className="text-sm text-[#6F6E69] dark:text-[#878580]">{[selectedHike.location, selectedHike.distance, selectedHike.elevation].filter(Boolean).map(part => part!.replace(/(\d) /g, '$1\u00a0')).join(' · ')}</p>
-          </div>
-          <button type="button" onClick={() => onDetails(selectedHike)} className="inline-flex items-center gap-1 py-1.5 text-sm font-medium hover:underline underline-offset-4">
-            Photos and details <ArrowDown className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          </button>
-        </>
-      ) : (
-        <p className="text-sm text-[#6F6E69] dark:text-[#878580]">Tap a marker to see the trail up close.</p>
-      )}
-    </div>
-    </>
   )
 }
