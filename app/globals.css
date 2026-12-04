@@ -24,12 +24,26 @@
   }
 
   body {
-    font-family: 'Charter', 'Iowan Old Style', 'Palatino', 'Newsreader', Georgia, serif;
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    font-variant-numeric: lining-nums;
     background-color: var(--bg-paper);
     color: var(--text-ink);
-    line-height: 1.65;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  p, li {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
   }
 
   ::selection {
@@ -129,12 +143,6 @@
 
   .text-balance {
     text-wrap: balance;
-  }
-
-  .font-mono-meta {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.8125rem;
-    letter-spacing: -0.01em;
   }
 
   .hairline-border {

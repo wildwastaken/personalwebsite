@@ -150,8 +150,8 @@ export const hikes: Hike[] = [
     distance: '31 mi',
     elevation: '9,000+ ft gain',
     date: 'Aug 23, 2025',
-    lat: 44.1689,
-    lng: -71.5533,
+    lat: 44.1607,
+    lng: -71.6444,
     coverImage: '/images/gallery/lafayette-ridge-fav.jpeg',
     photos: [
       { src: '/images/gallery/pemi-loop1.jpeg', caption: 'Sunrise on Flume, 5:58 a.m.' },

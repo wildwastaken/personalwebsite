@@ -14,11 +14,11 @@ const ExpeditionMap = dynamic(() => import('@/components/ExpeditionMap'), {
 })
 
 const REGIONS = [
-  { id: 'all', label: 'All places', lat: 25, lng: -40, zoom: 1.8 },
-  { id: 'peru', label: 'Peru', lat: -13.26, lng: -72.44, zoom: 9 },
-  { id: 'canada', label: 'Canada', lat: 51.38, lng: -116.2, zoom: 9 },
-  { id: 'iceland', label: 'Iceland', lat: 63.9, lng: -19.3, zoom: 6.8 },
-  { id: 'usa', label: 'White Mountains', lat: 44.17, lng: -71.58, zoom: 9.5 },
+  { id: 'all', label: 'All places' },
+  { id: 'peru', label: 'Peru' },
+  { id: 'canada', label: 'Canada' },
+  { id: 'iceland', label: 'Iceland' },
+  { id: 'usa', label: 'White Mountains' },
 ]
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
@@ -56,9 +56,9 @@ function TripFromLink({ onSelect }: { onSelect: (hike: Hike, scroll?: boolean) =
 }
 
 export default function Hikes() {
-  const [selectedHike, setSelectedHike] = useState<Hike | null>(null)
-  const [destination, setDestination] = useState<MapDestination | null>(null)
-  const [activeRegion, setActiveRegion] = useState('all')
+  const [selectedHike, setSelectedHike] = useState<Hike | null>(sortedHikes[0])
+  const [destination, setDestination] = useState<MapDestination>({ hikes: [sortedHikes[0]], requestId: 0 })
+  const [activeRegion, setActiveRegion] = useState(sortedHikes[0].country.toLowerCase())
   const [photoHike, setPhotoHike] = useState<Hike | null>(null)
   const [photoIndex, setPhotoIndex] = useState(0)
   const requestId = useRef(0)
@@ -67,7 +67,7 @@ export default function Hikes() {
   const locateHike = useCallback((hike: Hike, scroll = true) => {
     setSelectedHike(hike)
     setActiveRegion(hike.country.toLowerCase())
-    setDestination({ lat: hike.lat, lng: hike.lng, zoom: 8.5, requestId: ++requestId.current })
+    setDestination({ hikes: [hike], requestId: ++requestId.current })
     if (scroll) mapContainerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
 
@@ -86,23 +86,27 @@ export default function Hikes() {
   const selectRegion = (region: typeof REGIONS[number]) => {
     setActiveRegion(region.id)
     setSelectedHike(null)
-    setDestination({ lat: region.lat, lng: region.lng, zoom: region.zoom, requestId: ++requestId.current })
+    setDestination({
+      hikes: hikes.filter(hike => hike.country.toLowerCase() === region.id),
+      world: region.id === 'all',
+      requestId: ++requestId.current,
+    })
   }
 
   return (
     <div className="w-full space-y-8">
       <Suspense fallback={null}><TripFromLink onSelect={locateHike} /></Suspense>
       <div className="border-b border-[#E6E4D9] dark:border-[#282726] pb-4 space-y-2">
-        <h1 className="font-serif text-3xl font-bold tracking-tight">Expeditions</h1>
-        <p className="text-sm leading-relaxed text-[#6F6E69] dark:text-[#878580]">Some favorite hikes. Tap one to find it on the map.</p>
+        <h1 className="text-3xl font-bold tracking-tight">Expeditions</h1>
+        <p className="text-sm leading-relaxed text-[#6F6E69] dark:text-[#878580]">Some favorite hikes. Tap one to see its trail on the map.</p>
       </div>
 
       <section ref={mapContainerRef} aria-label="Hiking destinations" className="scroll-mt-6 rounded-lg overflow-hidden border border-[#E6E4D9] dark:border-[#282726]">
         <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 bg-[#FFFCF0] dark:bg-[#161615]">
-          <p className="font-serif text-sm">{selectedHike?.name || 'Where I’ve hiked'}</p>
-          <div className="flex flex-wrap gap-1.5">
+          <h2 className="text-base font-semibold">Where I’ve hiked</h2>
+          <div className="-mx-3 flex flex-wrap gap-0.5 sm:gap-1.5">
             {REGIONS.map(region => (
-              <button key={region.id} type="button" aria-pressed={activeRegion === region.id} onClick={() => selectRegion(region)} className={`rounded-full px-2.5 py-1 text-[11px] transition-colors ${activeRegion === region.id ? 'bg-[#E6E4D9] text-[#100F0F] dark:bg-[#343B34] dark:text-[#CECDC3]' : 'text-[#6F6E69] dark:text-[#878580] hover:bg-[#F2F0E5] dark:hover:bg-[#282726]'}`}>{region.label}</button>
+              <button key={region.id} type="button" aria-pressed={activeRegion === region.id} onClick={() => selectRegion(region)} className={`rounded-full px-3 py-1.5 text-sm transition-colors ${activeRegion === region.id ? 'bg-[#E6E4D9] text-[#100F0F] dark:bg-[#343B34] dark:text-[#CECDC3]' : 'text-[#6F6E69] dark:text-[#878580] hover:bg-[#F2F0E5] dark:hover:bg-[#282726]'}`}>{region.label}</button>
             ))}
           </div>
         </div>
@@ -111,8 +115,8 @@ export default function Hikes() {
 
       <section aria-labelledby="hike-list-title">
         <div className="flex items-baseline justify-between gap-3 border-b border-[#E6E4D9] dark:border-[#282726] pb-3">
-          <h2 id="hike-list-title" className="font-serif text-xl font-bold">The hikes</h2>
-          <span className="font-mono text-[11px] text-[#6F6E69] dark:text-[#878580]">{hikes.length} trips</span>
+          <h2 id="hike-list-title" className="text-xl font-semibold tracking-tight">The hikes</h2>
+          <span className="text-xs text-[#6F6E69] dark:text-[#878580]">{hikes.length} trips</span>
         </div>
         <div className="divide-y divide-[#E6E4D9] dark:divide-[#282726]">
           {sortedHikes.map(hike => {
@@ -120,22 +124,22 @@ export default function Hikes() {
             const stats = [hike.distance, hike.elevation].filter(Boolean)
             return (
               <article key={hike.num} id={anchorFor(hike)} className={`scroll-mt-6 transition-colors grid grid-cols-1 sm:grid-cols-[88px_minmax(0,1fr)] gap-x-6 gap-y-2 py-7 sm:py-8 ${selectedHike?.num === hike.num ? 'bg-[#F2F0E5]/40 dark:bg-[#1C1B1A]/40' : ''}`}>
-                <div className="flex items-baseline gap-2 sm:block sm:pt-1.5 font-mono">
-                  <p className="text-[13px] font-bold uppercase tracking-wider text-[#100F0F] dark:text-[#CECDC3]">{date.label}</p>
-                  <p className="text-[12px] text-[#6F6E69] dark:text-[#878580] sm:mt-0.5">{date.year}</p>
+                <div className="flex items-baseline gap-2 sm:block sm:pt-1.5 ">
+                  <p className="text-sm font-medium tabular-nums text-[#100F0F] dark:text-[#CECDC3]">{date.label}</p>
+                  <p className="text-sm tabular-nums text-[#6F6E69] dark:text-[#878580]">{date.year}</p>
                 </div>
                 <div className="min-w-0 space-y-3">
                   <div className="space-y-1">
-                    <h3 className="font-serif text-xl sm:text-2xl font-bold tracking-tight">
+                    <h3 className="text-xl sm:text-2xl font-semibold tracking-tight">
                       <button type="button" onClick={() => locateHike(hike)} title="Show on the map" className="text-left hover:underline underline-offset-4 decoration-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 rounded-sm">
                         {hike.name}
                       </button>
                     </h3>
-                    <p className="font-mono text-[11px] text-[#6F6E69] dark:text-[#878580]">
-                      {[`${hike.location}, ${hike.country}`, ...stats].join('  ·  ')}
+                    <p className="text-sm text-[#6F6E69] dark:text-[#878580]">
+                      {[`${hike.location}, ${hike.country}`, ...stats].join(' · ')}
                     </p>
                   </div>
-                  <p className="text-[15px] leading-relaxed text-[#282726] dark:text-[#D4D2C9] max-w-prose">{hike.description}</p>
+                  <p className="text-base leading-relaxed text-[#282726] dark:text-[#D4D2C9] max-w-prose">{hike.description}</p>
                   {!!hike.photos?.length && (
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                       {hike.photos.slice(0, 4).map((photo, index) => (
@@ -145,15 +149,16 @@ export default function Hikes() {
                       ))}
                     </div>
                   )}
-                  <div className="flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px] text-[#6F6E69] dark:text-[#878580]">
-                    <button type="button" onClick={() => locateHike(hike)} className="hover:text-[#100F0F] dark:hover:text-[#CECDC3] hover:underline underline-offset-4">show on map ↗</button>
-                    {!!hike.photos?.length && <button type="button" onClick={() => openPhotos(hike)} className="hover:text-[#100F0F] dark:hover:text-[#CECDC3] hover:underline underline-offset-4">{hike.photos.length} photo{hike.photos.length === 1 ? '' : 's'} →</button>}
+                  <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-[#6F6E69] dark:text-[#878580]">
+                    <button type="button" onClick={() => locateHike(hike)} className="hover:text-[#100F0F] dark:hover:text-[#CECDC3] hover:underline underline-offset-4">Show on map</button>
+                    {!!hike.photos?.length && <button type="button" onClick={() => openPhotos(hike)} className="hover:text-[#100F0F] dark:hover:text-[#CECDC3] hover:underline underline-offset-4">{hike.photos.length} photo{hike.photos.length === 1 ? '' : 's'}</button>}
                   </div>
                 </div>
               </article>
             )
           })}
         </div>
+        <p className="border-t border-[#E6E4D9] dark:border-[#282726] pt-4 text-xs text-[#6F6E69] dark:text-[#878580]">Trail lines follow OpenStreetMap, not my own GPS tracks.</p>
       </section>
 
       {photoHike?.photos?.length > 0 && (

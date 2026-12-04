@@ -1,3 +1,5 @@
+import Arrow from '@/components/Arrow'
+import { Award, CircleDashed } from 'lucide-react'
 import Link from 'next/link'
 
 interface Project {
@@ -20,7 +22,7 @@ const projects: Project[] = [
   {
     title: 'What Survives the Clip?',
     year: '2026',
-    status: 'in progress · senior thesis',
+    status: 'In progress · senior thesis',
     slug: 'thesis',
     tagline: 'What 32M TikToks say about podcasts',
     description:
@@ -167,7 +169,7 @@ export default function Projects() {
     <div className="space-y-8">
       {/* Header */}
       <div className="border-b border-[#E6E4D9] dark:border-[#282726] pb-4 space-y-1">
-        <h1 className="font-serif text-3xl font-bold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
+        <h1 className="text-3xl font-bold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
           Projects
         </h1>
         <p className="text-sm text-[#6F6E69] dark:text-[#878580]">
@@ -182,7 +184,7 @@ export default function Projects() {
             {/* Top row: Title, Year, Award */}
             {/* On phones the tagline drops below the title instead of wrapping beside it. */}
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h2 className="font-serif text-xl font-bold text-[#100F0F] dark:text-[#CECDC3]">
+              <h2 className="text-xl font-semibold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
                 {p.slug ? (
                   <Link href={`/projects/${p.slug}`} className="hover:underline underline-offset-4">
                     {p.title}
@@ -191,23 +193,23 @@ export default function Projects() {
                   p.title
                 )}
               </h2>
-              <span className="order-3 basis-full sm:order-2 sm:basis-auto font-mono text-xs text-[#6F6E69] dark:text-[#878580]">
-                <span className="hidden sm:inline">• </span>{p.tagline}
+              <span className="order-3 basis-full sm:order-2 sm:basis-auto text-sm text-[#6F6E69] dark:text-[#878580]">
+                {p.tagline}
               </span>
-              <span className="order-2 sm:order-3 ml-auto pl-2 font-mono text-xs text-[#6F6E69] dark:text-[#878580] whitespace-nowrap">
+              <span className="order-2 sm:order-3 ml-auto pl-2 text-sm tabular-nums text-[#6F6E69] dark:text-[#878580] whitespace-nowrap">
                 {p.year}
               </span>
             </div>
 
             {p.status && (
-              <div className="font-mono text-xs font-semibold text-amber-700 dark:text-amber-400">
-                ◐ {p.status}
+              <div className="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                <CircleDashed className="inline h-3.5 w-3.5 align-[-0.15em]" aria-hidden="true" /> {p.status}
               </div>
             )}
 
             {p.award && (
-              <div className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                ★ {p.award}
+              <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <Award className="inline h-3.5 w-3.5 align-[-0.15em]" aria-hidden="true" /> {p.award}
               </div>
             )}
 
@@ -219,18 +221,17 @@ export default function Projects() {
             {p.slug && (
               <Link
                 href={`/projects/${p.slug}`}
-                className="group inline-flex items-center gap-2 rounded-full border border-[#100F0F]/70 dark:border-[#CECDC3]/60 px-3.5 py-1.5 font-mono text-xs font-medium text-[#100F0F] dark:text-[#CECDC3] hover:bg-[#100F0F] hover:text-[#FFFCF0] dark:hover:bg-[#CECDC3] dark:hover:text-[#100F0F] transition-colors"
+                className="group inline-flex items-center gap-2 rounded-full border border-[#100F0F]/70 dark:border-[#CECDC3]/60 px-3.5 py-1.5 text-sm font-medium text-[#100F0F] dark:text-[#CECDC3] hover:bg-[#100F0F] hover:text-[#FFFCF0] dark:hover:bg-[#CECDC3] dark:hover:text-[#100F0F] transition-colors"
               >
-                <span aria-hidden="true">✎</span>
                 Read the write-up
-                <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">→</span>
+                <Arrow to="next" className="transition-transform group-hover:translate-x-0.5" />
               </Link>
             )}
 
             {/* Tech stack & Links */}
-            <div className="pt-1 flex flex-wrap items-baseline justify-between gap-3 font-mono text-xs">
+            <div className="pt-1 flex flex-wrap items-baseline justify-between gap-3 text-sm">
               <div className="text-[#6F6E69] dark:text-[#878580]">
-                {p.stack.join(' • ')}
+                {p.stack.join(', ')}
               </div>
 
               <div className="flex items-center gap-3">
@@ -240,7 +241,7 @@ export default function Projects() {
                   rel="noopener noreferrer"
                   className="underline hover:text-[#100F0F] dark:hover:text-[#CECDC3] text-[#100F0F] dark:text-[#CECDC3] font-medium"
                 >
-                  code ↗
+                  Code <Arrow to="out" />
                 </a>}
                 {/* Apps served from public/ or another deployment need a full page load, not client routing. */}
                 {p.live?.startsWith('/') && !STANDALONE_APPS.includes(p.live) ? (
@@ -248,7 +249,7 @@ export default function Projects() {
                     href={p.live}
                     className="underline hover:text-[#100F0F] dark:hover:text-[#CECDC3] text-[#100F0F] dark:text-[#CECDC3] font-medium"
                   >
-                    try it →
+                    Try it <Arrow to="next" />
                   </Link>
                 ) : p.live && (
                   <a
@@ -257,7 +258,7 @@ export default function Projects() {
                     rel="noopener noreferrer"
                     className="underline hover:text-[#100F0F] dark:hover:text-[#CECDC3] text-[#100F0F] dark:text-[#CECDC3] font-medium"
                   >
-                    live demo ↗
+                    Live demo <Arrow to="out" />
                   </a>
                 )}
               </div>

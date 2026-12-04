@@ -70,7 +70,7 @@ export default function PhotoGallery({ photos }: PhotoGalleryProps) {
   return (
     <div className="space-y-6">
       {/* Category Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2 font-mono text-xs border-b border-[#E6E4D9] dark:border-[#282726] pb-3">
+      <div className="flex flex-wrap items-center gap-2 text-xs border-b border-[#E6E4D9] dark:border-[#282726] pb-3">
         {CATEGORIES.map((cat) => {
           const count =
             cat.id === 'all'
@@ -86,9 +86,9 @@ export default function PhotoGallery({ photos }: PhotoGalleryProps) {
                 setSelectedCategory(cat.id)
                 setSelectedIndex(null)
               }}
-              className={`px-2.5 py-1 transition-colors cursor-pointer text-xs rounded-none border ${
+              className={`px-2.5 py-1 transition-colors cursor-pointer text-sm rounded-full border ${
                 isActive
-                  ? 'bg-[#100F0F] text-[#FFFCF0] border-[#100F0F] dark:bg-[#CECDC3] dark:text-[#161615] dark:border-[#CECDC3] font-bold'
+                  ? 'bg-[#100F0F] text-[#FFFCF0] border-[#100F0F] dark:bg-[#CECDC3] dark:text-[#161615] dark:border-[#CECDC3]'
                   : 'bg-transparent text-[#6F6E69] dark:text-[#878580] border-[#E6E4D9] dark:border-[#282726] hover:border-[#100F0F] dark:hover:border-[#CECDC3]'
               }`}
             >
@@ -132,10 +132,10 @@ export default function PhotoGallery({ photos }: PhotoGalleryProps) {
 
                 {/* Hover Caption Overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-3 sm:p-3.5 text-white">
-                  <p className="font-serif text-sm font-semibold leading-snug line-clamp-2">
+                  <p className="text-sm font-semibold leading-snug line-clamp-2">
                     {photo.alt}
                   </p>
-                  <div className="flex items-center justify-between font-mono text-[10px] text-zinc-300 mt-1.5">
+                  <div className="flex items-center justify-between text-xs text-zinc-300 mt-1.5">
                     <span className="truncate mr-2">{photo.location}</span>
                     <span className="flex-shrink-0">{photo.date}</span>
                   </div>

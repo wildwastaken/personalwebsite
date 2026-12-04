@@ -11,7 +11,7 @@ export default function Photos() {
       <PhotosHeader />
 
       {photos.length === 0 ? (
-        <div className="border border-[#E6E4D9] dark:border-[#282726] p-8 text-center font-mono text-xs text-[#6F6E69] dark:text-[#878580]">
+        <div className="border border-[#E6E4D9] dark:border-[#282726] p-8 text-center text-xs text-[#6F6E69] dark:text-[#878580]">
           No photos yet.
         </div>
       ) : (

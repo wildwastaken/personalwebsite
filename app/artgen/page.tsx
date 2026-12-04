@@ -1,5 +1,6 @@
 'use client'
 
+import Arrow from '@/components/Arrow'
 import { useState, useRef, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { useTheme } from '@/components/ThemeProvider'
@@ -327,18 +328,15 @@ export default function ArtGenPage() {
       <div className="border-b border-[#E6E4D9] dark:border-[#282726] pb-4 space-y-1.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs uppercase px-1.5 py-0.5 bg-[#100F0F] text-[#FFFCF0] dark:bg-[#CECDC3] dark:text-[#161615] font-bold">
-              LAB / 001
-            </span>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
               TopoPixel
             </h1>
           </div>
           <Link
             href="/projects"
-            className="font-mono text-xs text-[#6F6E69] dark:text-[#878580] hover:text-[#100F0F] dark:hover:text-[#CECDC3] underline"
+            className="text-xs text-[#6F6E69] dark:text-[#878580] hover:text-[#100F0F] dark:hover:text-[#CECDC3] underline"
           >
-            &larr; projects
+            <Arrow to="back" /> Projects
           </Link>
         </div>
         <p className="text-sm text-[#6F6E69] dark:text-[#878580] leading-relaxed">
@@ -351,7 +349,7 @@ export default function ArtGenPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Canvas Preview */}
         <div className="lg:col-span-8 space-y-3">
-          <div className="flex items-center justify-between font-mono text-xs text-[#6F6E69] dark:text-[#878580]">
+          <div className="flex items-center justify-between text-xs text-[#6F6E69] dark:text-[#878580]">
             <div className="flex items-center gap-2">
               <span className="font-bold text-[#100F0F] dark:text-[#CECDC3]">Canvas Preview</span>
               {isProcessing && <span className="animate-pulse text-amber-600">rendering...</span>}
@@ -409,17 +407,17 @@ export default function ArtGenPage() {
 
           {/* Status Message */}
           {statusMessage && (
-            <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 font-mono text-xs text-emerald-800 dark:text-emerald-200">
+            <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
               {statusMessage}
             </div>
           )}
 
           {/* Quick Sample Photos */}
           <div className="pt-2">
-            <span className="font-mono text-xs text-[#6F6E69] dark:text-[#878580] mr-2">
+            <span className="text-xs text-[#6F6E69] dark:text-[#878580] mr-2">
               Sample photos:
             </span>
-            <div className="inline-flex flex-wrap gap-1.5 mt-1 font-mono text-xs">
+            <div className="inline-flex flex-wrap gap-1.5 mt-1 text-xs">
               {SAMPLE_IMAGES.map((sample) => (
                 <button
                   key={sample.name}
@@ -438,7 +436,7 @@ export default function ArtGenPage() {
         </div>
 
         {/* Right Column: Controls & Studio Settings */}
-        <div className="lg:col-span-4 space-y-5 font-mono text-xs">
+        <div className="lg:col-span-4 space-y-5 text-xs">
           {/* File Upload Box */}
           <div className="p-3 border border-[#E6E4D9] dark:border-[#282726] bg-[#F2F0E5]/40 dark:bg-[#1C1B1A]/40 space-y-2">
             <div className="font-bold text-[#100F0F] dark:text-[#CECDC3]">
@@ -450,7 +448,7 @@ export default function ArtGenPage() {
                 type="file"
                 accept="image/*"
                 onChange={handleFileUpload}
-                className="block w-full text-xs text-[#6F6E69] dark:text-[#878580] file:mr-2 file:py-1 file:px-2 file:border file:border-[#E6E4D9] dark:file:border-[#282726] file:text-xs file:bg-white dark:file:bg-[#1C1B1A] file:cursor-pointer hover:file:bg-black hover:file:text-white"
+                className="block w-full text-xs text-[#6F6E69] dark:text-[#878580] file:text-[#100F0F] dark:file:text-[#CECDC3] file:mr-2 file:py-1 file:px-2 file:border file:border-[#E6E4D9] dark:file:border-[#282726] file:text-xs file:bg-white dark:file:bg-[#1C1B1A] file:cursor-pointer hover:file:bg-black hover:file:text-white"
               />
             </label>
           </div>
@@ -472,7 +470,7 @@ export default function ArtGenPage() {
               onChange={(e) => setPixelWidth(Number(e.target.value))}
               className="w-full cursor-pointer accent-[#100F0F] dark:accent-[#CECDC3]"
             />
-            <div className="flex justify-between text-[10px] text-[#6F6E69] dark:text-[#878580]">
+            <div className="flex justify-between text-xs text-[#6F6E69] dark:text-[#878580]">
               <button
                 onClick={() => setPixelWidth(64)}
                 className="underline cursor-pointer bg-transparent border-0 p-0"
@@ -502,7 +500,7 @@ export default function ArtGenPage() {
             <select
               value={selectedPaletteId}
               onChange={(e) => setSelectedPaletteId(e.target.value)}
-              className="w-full p-1 bg-transparent border border-[#E6E4D9] dark:border-[#282726] text-xs font-mono cursor-pointer"
+              className="w-full p-1 bg-transparent border border-[#E6E4D9] dark:border-[#282726] text-xs cursor-pointer"
             >
               {PRESET_PALETTES.map((p) => (
                 <option key={p.id} value={p.id} className="dark:bg-[#161615]">
@@ -510,7 +508,7 @@ export default function ArtGenPage() {
                 </option>
               ))}
             </select>
-            <div className="text-[11px] text-[#6F6E69] dark:text-[#878580]">
+            <div className="text-xs text-[#6F6E69] dark:text-[#878580]">
               {PRESET_PALETTES.find((p) => p.id === selectedPaletteId)?.description}
             </div>
           </div>
@@ -565,7 +563,7 @@ export default function ArtGenPage() {
               6. Adjustments
             </div>
             <div className="space-y-1.5">
-              <div className="flex justify-between text-[11px]">
+              <div className="flex justify-between text-xs">
                 <span>Contrast:</span>
                 <span>{contrast.toFixed(2)}x</span>
               </div>
@@ -579,7 +577,7 @@ export default function ArtGenPage() {
                 className="w-full cursor-pointer accent-[#100F0F] dark:accent-[#CECDC3]"
               />
 
-              <div className="flex justify-between text-[11px] pt-1">
+              <div className="flex justify-between text-xs pt-1">
                 <span>Saturation:</span>
                 <span>{saturation.toFixed(2)}x</span>
               </div>
@@ -601,7 +599,7 @@ export default function ArtGenPage() {
               onClick={handleDownload}
               className="w-full py-1.5 bg-transparent border border-[#E6E4D9] dark:border-[#282726] hover:border-[#100F0F] dark:hover:border-[#CECDC3] text-[#100F0F] dark:text-[#CECDC3] cursor-pointer"
             >
-              ↓ Download PNG Image
+              Download PNG Image
             </button>
           </div>
         </div>

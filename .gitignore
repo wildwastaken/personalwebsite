@@ -44,3 +44,7 @@ CLAUDE.md
 CHANGES.md
 MAPBOX_SETUP.md
 *.claude.md
+
+# Impeccable (design tool notes)
+.impeccable/
+PRODUCT.md

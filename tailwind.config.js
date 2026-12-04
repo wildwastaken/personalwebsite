@@ -24,16 +24,12 @@ module.exports = {
           'dark-border': '#282726',
         },
       },
+      // One sans for everything; mono is only for code. 13px is the smallest size on the site.
+      fontSize: {
+        xs: ['0.8125rem', { lineHeight: '1.25rem' }],
+        sm: ['0.875rem', { lineHeight: '1.375rem' }],
+      },
       fontFamily: {
-        serif: [
-          'Charter',
-          'Iowan Old Style',
-          'Palatino',
-          'Newsreader',
-          'Georgia',
-          'Cambria',
-          'serif',
-        ],
         mono: [
           'ui-monospace',
           'SFMono-Regular',
@@ -45,6 +41,7 @@ module.exports = {
           'monospace',
         ],
         sans: [
+          'var(--font-sans)',
           'system-ui',
           '-apple-system',
           'BlinkMacSystemFont',

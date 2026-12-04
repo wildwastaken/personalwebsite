@@ -1,3 +1,4 @@
+import Arrow from '@/components/Arrow'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
@@ -27,31 +28,31 @@ export default function ProjectPostPage({ params }: { params: { slug: string } }
 
   return (
     <article className="space-y-8">
-      <Link href="/projects" className={`font-mono text-xs ${muted} hover:underline`}>
-        ← projects
+      <Link href="/projects" className={`text-sm ${muted} hover:underline`}>
+        <Arrow to="back" /> Projects
       </Link>
 
       <header className={`border-b ${rule} pb-6 space-y-3`}>
-        <p className={`font-mono text-xs ${muted}`}>{post.meta}</p>
-        <h1 className={`font-serif text-3xl font-bold tracking-tight ${ink}`}>{post.title}</h1>
+        <h1 className={`text-3xl font-bold tracking-tight ${ink}`}>{post.title}</h1>
+        <p className={`text-sm ${muted}`}>{post.meta}</p>
         <p className={`text-lg leading-relaxed ${body} max-w-prose`}>{post.subtitle}</p>
 
         {post.facts && (
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 pt-3">
             {post.facts.map((f) => (
               <div key={f.label}>
-                <dt className={`font-serif text-2xl font-bold ${ink}`}>{f.value}</dt>
-                <dd className={`font-mono text-[11px] leading-snug ${muted}`}>{f.label}</dd>
+                <dt className={`text-2xl font-semibold tabular-nums ${ink}`}>{f.value}</dt>
+                <dd className={`text-xs leading-snug ${muted}`}>{f.label}</dd>
               </div>
             ))}
           </dl>
         )}
       </header>
 
-      <div className="space-y-8">
+      <div className="space-y-10">
         {post.sections.map((section) => (
-          <section key={section.heading} className="space-y-4">
-            <h2 className={`font-mono text-xs uppercase tracking-wider ${muted}`}>{section.heading}</h2>
+          <section key={section.heading} className="space-y-3">
+            <h2 className={`text-xl font-semibold tracking-tight ${ink}`}>{section.heading}</h2>
             {section.paragraphs.map((para, i) => (
               <p key={i} className={`text-base leading-relaxed ${body} max-w-prose`}>
                 {para}
@@ -73,10 +74,10 @@ export default function ProjectPostPage({ params }: { params: { slug: string } }
       </div>
 
       {post.links && (
-        <footer className={`border-t ${rule} pt-5 flex flex-wrap gap-4 font-mono text-xs`}>
+        <footer className={`border-t ${rule} pt-5 flex flex-wrap gap-4 text-sm`}>
           {post.links.map((l) => (
             <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className={`underline font-medium ${ink}`}>
-              {l.label} ↗
+              {l.label} <Arrow to="out" />
             </a>
           ))}
         </footer>

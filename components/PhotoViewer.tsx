@@ -1,5 +1,6 @@
 'use client'
 
+import Arrow from '@/components/Arrow'
 import { useEffect, useId, useRef } from 'react'
 import GalleryImage from './GalleryImage'
 
@@ -66,10 +67,10 @@ export default function PhotoViewer({ photos, index, title, onIndexChange, onClo
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="fixed inset-0 z-50 bg-black/95 flex flex-col p-4 sm:p-6" onClick={onClose}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3 text-zinc-300" onClick={event => event.stopPropagation()}>
         <div className="min-w-0">
-          <h2 id={titleId} className="font-serif text-sm sm:text-base text-white">{title}</h2>
-          <p className="font-mono text-[10px] text-zinc-400 mt-1">{index + 1} / {photos.length}</p>
+          <h2 id={titleId} className="text-sm sm:text-base text-white">{title}</h2>
+          <p className="text-xs text-zinc-400 mt-1">{index + 1} / {photos.length}</p>
         </div>
-        <div className="flex items-center gap-4 font-mono text-xs">
+        <div className="flex items-center gap-4 text-xs">
           <button type="button" title="Previous (Left Arrow)" onClick={() => onIndexChange((index - 1 + photos.length) % photos.length)} className="hover:text-white">← Previous</button>
           <button type="button" title="Next (Right Arrow)" onClick={() => onIndexChange((index + 1) % photos.length)} className="hover:text-white">Next →</button>
           <button ref={closeRef} type="button" title="Close (Escape)" onClick={onClose} className="text-white rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">Close ×</button>
@@ -81,10 +82,10 @@ export default function PhotoViewer({ photos, index, title, onIndexChange, onClo
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3 border-t border-white/15 pt-3" onClick={event => event.stopPropagation()}>
         <div>
-          <p className="font-serif text-sm sm:text-base text-white">{photo.alt}</p>
-          {photo.detail && <p className="font-mono text-[10px] text-zinc-400 mt-1">{photo.detail}</p>}
+          <p className="text-sm sm:text-base text-white">{photo.alt}</p>
+          {photo.detail && <p className="text-xs text-zinc-400 mt-1">{photo.detail}</p>}
         </div>
-        {photo.originalSrc && <a href={photo.originalSrc} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-zinc-400 hover:text-white">Original photo ↗</a>}
+        {photo.originalSrc && <a href={photo.originalSrc} target="_blank" rel="noopener noreferrer" className="text-xs text-zinc-400 hover:text-white">Original photo <Arrow to="out" /></a>}
       </div>
     </div>
   )

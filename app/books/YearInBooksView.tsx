@@ -1,5 +1,6 @@
 'use client'
 
+import Arrow from '@/components/Arrow'
 import { useState } from 'react'
 import type { BookEntry, YearStats } from '@/lib/books'
 
@@ -11,7 +12,7 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 
 const muted = 'text-[#6F6E69] dark:text-[#878580]'
 const strong = 'text-[#100F0F] dark:text-[#CECDC3]'
-const label = `font-mono text-[11px] uppercase tracking-widest ${muted}`
+const label = `text-sm ${muted}`
 const cardBase = 'rounded-sm border border-[#E6E4D9] dark:border-[#282726] bg-[#FFFCF0] dark:bg-[#161615] p-5 sm:p-7'
 const card = `${cardBase} space-y-4`
 
@@ -20,10 +21,10 @@ const plural = (n: number, word: string) => `${number(n)} ${word}${n === 1 ? '' 
 const shortDate = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8, 10))}`
 const stars = (rating: number) => (Number.isInteger(rating) ? `${rating}` : rating.toFixed(1))
 
-function ShelfLink({ children = 'My shelf on Hardcover ↗' }: { children?: React.ReactNode }) {
+function ShelfLink({ children = 'My shelf on Hardcover' }: { children?: React.ReactNode }) {
   return (
-    <a href={SHELF_URL} target="_blank" rel="noopener noreferrer" className={`font-mono text-xs ${strong} hover:underline underline-offset-4`}>
-      {children}
+    <a href={SHELF_URL} target="_blank" rel="noopener noreferrer" className={`text-xs ${strong} hover:underline underline-offset-4`}>
+      {children} <Arrow to="out" />
     </a>
   )
 }
@@ -50,7 +51,7 @@ function Cover({ book, className = '', compact = false }: { book: BookEntry; cla
         // eslint-disable-next-line @next/next/no-img-element
         <img src={book.cover} alt={`Cover of ${book.title}`} loading="lazy" onError={() => setFailed(true)} className="h-full w-full object-cover" />
       ) : compact ? null : (
-        <div className={`flex h-full w-full items-end p-2 font-serif text-xs leading-snug ${book.color ? 'text-[#FFFCF0]' : strong}`}>{book.title}</div>
+        <div className={`flex h-full w-full items-end p-2 text-xs leading-snug ${book.color ? 'text-[#FFFCF0]' : strong}`}>{book.title}</div>
       )}
     </div>
   )
@@ -62,14 +63,14 @@ function MonthChart({ months }: { months: number[] }) {
     <div className="grid grid-cols-12 items-end gap-1.5 sm:gap-2" role="img" aria-label={months.map((n, i) => `${MONTHS[i]}: ${n}`).join(', ')}>
       {months.map((count, i) => (
         <div key={MONTHS[i]} className="flex flex-col items-center gap-1.5" title={`${MONTH_NAMES[i]}: ${plural(count, 'book')}`}>
-          <span className={`font-mono text-[10px] ${count ? muted : 'text-transparent'}`}>{count}</span>
+          <span className={`text-xs ${count ? muted : 'text-transparent'}`}>{count}</span>
           <div className="flex h-24 w-full items-end justify-center">
             <div
               className={`w-full max-w-[14px] rounded-[2px] ${count ? 'bg-[#6F6E69] dark:bg-[#878580]' : 'bg-[#E6E4D9] dark:bg-[#282726]'}`}
               style={{ height: count ? `${Math.max(8, (count / max) * 100)}%` : '2px' }}
             />
           </div>
-          <span className={`font-mono text-[10px] ${muted}`}>{MONTHS[i].charAt(0)}</span>
+          <span className={`text-xs ${muted}`}>{MONTHS[i].charAt(0)}</span>
         </div>
       ))}
     </div>
@@ -82,14 +83,14 @@ function Ranked({ items, unit }: { items: { name: string; count: number }[]; uni
     <ol className="space-y-2.5">
       {items.map((item, i) => (
         <li key={item.name} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-baseline gap-3">
-          <span className={`font-mono text-[11px] ${muted}`}>{i + 1}</span>
+          <span className={`text-xs ${muted}`}>{i + 1}</span>
           <div className="min-w-0 space-y-1">
-            <p className={`font-serif text-base truncate ${strong}`}>{item.name}</p>
+            <p className={`text-base truncate ${strong}`}>{item.name}</p>
             <div className="h-px bg-[#E6E4D9] dark:bg-[#282726]">
               <div className="h-px bg-[#6F6E69] dark:bg-[#878580]" style={{ width: `${(item.count / max) * 100}%` }} />
             </div>
           </div>
-          <span className={`font-mono text-[11px] ${muted}`}>{plural(item.count, unit)}</span>
+          <span className={`text-xs ${muted}`}>{plural(item.count, unit)}</span>
         </li>
       ))}
     </ol>
@@ -102,7 +103,7 @@ function BookLine({ caption, book, note }: { caption: string; book: BookEntry; n
       <Cover book={book} className="w-14 shrink-0" compact />
       <div className="min-w-0 space-y-1">
         <p className={label}>{caption}</p>
-        <p className={`font-serif text-lg leading-snug ${strong}`}>
+        <p className={`text-lg leading-snug ${strong}`}>
           <Title book={book} />
         </p>
         <p className={`text-xs ${muted}`}>
@@ -116,7 +117,7 @@ function BookLine({ caption, book, note }: { caption: string; book: BookEntry; n
 function Notice({ children }: { children: React.ReactNode }) {
   return (
     <section className={card}>
-      <p className={`font-serif text-lg ${strong}`}>{children}</p>
+      <p className={`text-lg ${strong}`}>{children}</p>
       <ShelfLink />
     </section>
   )
@@ -135,7 +136,7 @@ export default function YearInBooksView({
 }) {
   const header = (
     <div className="border-b border-[#E6E4D9] dark:border-[#282726] pb-4 space-y-2">
-      <h1 className="font-serif text-3xl font-bold tracking-tight">Year in Books</h1>
+      <h1 className="text-3xl font-bold tracking-tight">Year in Books</h1>
       <p className={`text-sm leading-relaxed ${muted}`}>
         What I finished reading{data && 'year' in data ? ` in ${data.year}` : ''}, pulled from my Hardcover shelf.
       </p>
@@ -181,14 +182,14 @@ export default function YearInBooksView({
               aria-pressed={year === stats.year}
               disabled={loading}
               onClick={() => onYear?.(year)}
-              className={`rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors ${year === stats.year ? 'bg-[#E6E4D9] text-[#100F0F] dark:bg-[#343B34] dark:text-[#CECDC3]' : `${muted} hover:bg-[#F2F0E5] dark:hover:bg-[#282726]`}`}
+              className={`rounded-full px-2.5 py-1 text-xs transition-colors ${year === stats.year ? 'bg-[#E6E4D9] text-[#100F0F] dark:bg-[#343B34] dark:text-[#CECDC3]' : `${muted} hover:bg-[#F2F0E5] dark:hover:bg-[#282726]`}`}
             >
               {year}
             </button>
           ))}
         </div>
         {stats.sample && (
-          <span className={`font-mono text-[11px] ${muted}`}>sample data · no Hardcover token here</span>
+          <span className={`text-xs ${muted}`}>sample data · no Hardcover token here</span>
         )}
       </div>
 
@@ -199,21 +200,21 @@ export default function YearInBooksView({
           <section className={card}>
             <p className={label}>{stats.year}</p>
             <div>
-              <p className={`font-serif text-7xl sm:text-8xl font-bold tracking-tight leading-none ${strong}`}>{stats.booksFinished}</p>
-              <p className={`mt-2 font-serif text-lg ${strong}`}>{stats.booksFinished === 1 ? 'book' : 'books'} finished{isCurrentYear ? ' so far' : ''}</p>
+              <p className={`text-7xl sm:text-8xl font-bold tracking-tight leading-none ${strong}`}>{stats.booksFinished}</p>
+              <p className={`mt-2 text-lg ${strong}`}>{stats.booksFinished === 1 ? 'book' : 'books'} finished{isCurrentYear ? ' so far' : ''}</p>
             </div>
             <dl className="grid grid-cols-3 gap-4 border-t border-[#E6E4D9] dark:border-[#282726] pt-4">
               <div>
                 <dt className={label}>Pages</dt>
-                <dd className={`font-serif text-2xl ${strong}`}>{stats.totalPages ? number(stats.totalPages) : '—'}</dd>
+                <dd className={`text-2xl font-semibold tabular-nums ${strong}`}>{stats.totalPages ? number(stats.totalPages) : '—'}</dd>
               </div>
               <div>
                 <dt className={label}>Per book</dt>
-                <dd className={`font-serif text-2xl ${strong}`}>{pagesPerBook ? number(pagesPerBook) : '—'}</dd>
+                <dd className={`text-2xl font-semibold tabular-nums ${strong}`}>{pagesPerBook ? number(pagesPerBook) : '—'}</dd>
               </div>
               <div>
                 <dt className={label}>Avg rating</dt>
-                <dd className={`font-serif text-2xl ${strong}`}>{stats.avgRating !== null ? stats.avgRating.toFixed(1) : '—'}</dd>
+                <dd className={`text-2xl font-semibold tabular-nums ${strong}`}>{stats.avgRating !== null ? stats.avgRating.toFixed(1) : '—'}</dd>
               </div>
             </dl>
           </section>
@@ -221,7 +222,7 @@ export default function YearInBooksView({
           <section className={card}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className={label}>Month by month</p>
-              {busiest && <p className={`font-mono text-[11px] ${muted}`}>busiest: {busiest}</p>}
+              {busiest && <p className={`text-xs ${muted}`}>Busiest: {busiest}</p>}
             </div>
             <MonthChart months={stats.months} />
           </section>
@@ -239,8 +240,8 @@ export default function YearInBooksView({
                     ) : (
                       <Cover book={book} />
                     )}
-                    <p className={`font-serif text-xs leading-snug ${strong}`}>{book.title}</p>
-                    {book.author && <p className={`text-[11px] leading-snug ${muted}`}>{book.author}</p>}
+                    <p className={`text-xs leading-snug ${strong}`}>{book.title}</p>
+                    {book.author && <p className={`text-xs leading-snug ${muted}`}>{book.author}</p>}
                   </div>
                 ))}
               </div>
@@ -281,12 +282,12 @@ export default function YearInBooksView({
               <ol className="mt-4 divide-y divide-[#E6E4D9] dark:divide-[#282726]">
                 {stats.books.map(book => (
                   <li key={`${book.title}-${book.finishedOn}`} className="grid grid-cols-[3.5rem_minmax(0,1fr)_auto] items-baseline gap-3 py-2">
-                    <span className={`font-mono text-[11px] ${muted}`}>{shortDate(book.finishedOn)}</span>
+                    <span className={`text-xs ${muted}`}>{shortDate(book.finishedOn)}</span>
                     <span className="min-w-0">
-                      <span className={`font-serif text-sm ${strong}`}><Title book={book} /></span>
+                      <span className={`text-sm ${strong}`}><Title book={book} /></span>
                       {book.author && <span className={`text-xs ${muted}`}> · {book.author}</span>}
                     </span>
-                    <span className={`font-mono text-[11px] ${muted}`}>{book.rating !== null ? `${stars(book.rating)}★` : ''}</span>
+                    <span className={`text-xs ${muted}`}>{book.rating !== null ? `${stars(book.rating)} / 5` : ''}</span>
                   </li>
                 ))}
               </ol>
@@ -295,8 +296,8 @@ export default function YearInBooksView({
         </div>
       )}
 
-      <p className={`font-mono text-[11px] ${muted}`}>
-        Data from Hardcover, refreshed hourly · <ShelfLink>full shelf ↗</ShelfLink>
+      <p className={`text-xs ${muted}`}>
+        Data from Hardcover, refreshed hourly · <ShelfLink>Full shelf</ShelfLink>
       </p>
     </div>
   )

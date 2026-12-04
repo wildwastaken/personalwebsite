@@ -1,5 +1,6 @@
 'use client'
 
+import Arrow from '@/components/Arrow'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -112,12 +113,12 @@ export default function Home() {
           {/* Name, Subtitle & Direct Links */}
           <div className="contents sm:block sm:space-y-3">
             <div>
-              <h1 className="font-serif text-3xl sm:text-4xl font-bold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
+              <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
                 Allen Liu
               </h1>
-              <p className="font-mono text-xs text-[#6F6E69] dark:text-[#878580] mt-1">
+              <p className="text-xs text-[#6F6E69] dark:text-[#878580] mt-1">
                 <span className="block sm:inline">Senior at Princeton University</span>
-                <span className="hidden sm:inline"> • </span>
+                <span className="hidden sm:inline"> · </span>
                 <span className="block sm:inline">Computer Science, Economics &amp; Philosophy</span>
               </p>
             </div>
@@ -127,48 +128,44 @@ export default function Home() {
             </p>
 
             {/* Links */}
-            <div className="col-span-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono text-xs sm:pt-1">
+            <div className="col-span-2 flex flex-wrap items-center gap-x-3.5 sm:gap-x-5 gap-y-1.5 text-sm font-medium sm:pt-1">
               <a
                 href="https://github.com/wildwastaken"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline text-[#100F0F] dark:text-[#CECDC3]"
               >
-                github ↗
+                GitHub <Arrow to="out" />
               </a>
-              <span className="text-[#6F6E69] dark:text-[#878580]">•</span>
               <a
                 href="https://www.linkedin.com/in/allenliuct/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline text-[#100F0F] dark:text-[#CECDC3]"
               >
-                linkedin ↗
+                LinkedIn <Arrow to="out" />
               </a>
-              <span className="text-[#6F6E69] dark:text-[#878580]">•</span>
               <a
                 href="https://www.strava.com/athletes/104181021"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline text-[#100F0F] dark:text-[#CECDC3]"
               >
-                strava ↗
+                Strava <Arrow to="out" />
               </a>
-              <span className="text-[#6F6E69] dark:text-[#878580]">•</span>
               <a
                 href="https://hardcover.app/@allenliu/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline text-[#100F0F] dark:text-[#CECDC3]"
               >
-                books ↗
+                Books <Arrow to="out" />
               </a>
-              <span className="text-[#6F6E69] dark:text-[#878580]">•</span>
               <a
                 href="mailto:allenliu@princeton.edu"
                 className="hover:underline text-[#100F0F] dark:text-[#CECDC3]"
               >
-                email ↗
+                Email
               </a>
             </div>
           </div>
@@ -177,44 +174,44 @@ export default function Home() {
         {/* Recent Trips Section */}
         <section className="space-y-2">
           <div className="flex items-baseline justify-between border-b border-[#E6E4D9] dark:border-[#282726] pb-1">
-            <h2 className="font-serif text-base sm:text-lg font-bold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
+            <h2 className="text-lg font-semibold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
               Recent Trips
             </h2>
             <Link
               href="/hikes"
-              className="font-mono text-xs text-[#6F6E69] dark:text-[#878580] hover:text-[#100F0F] dark:hover:text-[#CECDC3]"
+              className="text-xs text-[#6F6E69] dark:text-[#878580] hover:text-[#100F0F] dark:hover:text-[#CECDC3]"
             >
-              all hikes &rarr;
+              All hikes <Arrow to="next" />
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <Link href="/hikes?trip=STA-02" className="group block no-underline p-2.5 sm:p-3 border border-[#E6E4D9]/90 dark:border-[#282726]/90 bg-[#FFFCF0]/85 dark:bg-[#161615]/85 backdrop-blur-[4px] rounded-sm space-y-1 hover:border-[#6F6E69] dark:hover:border-[#878580] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-              <div className="flex flex-wrap items-baseline justify-between font-mono text-[11px] text-[#6F6E69] dark:text-[#878580]">
-                <span className="font-bold text-[#100F0F] dark:text-[#CECDC3]">Peru</span>
+              <div className="flex flex-wrap items-baseline justify-between text-xs text-[#6F6E69] dark:text-[#878580]">
+                <span>Peru</span>
                 <span>Dec 2025</span>
               </div>
-              <h3 className="font-serif text-sm font-bold text-[#100F0F] dark:text-[#CECDC3]">
+              <h3 className="text-base font-semibold text-[#100F0F] dark:text-[#CECDC3]">
                 <span className="group-hover:underline">
                   Salkantay &amp; Machu Picchu
                 </span>
               </h3>
-              <p className="text-xs text-[#6F6E69] dark:text-[#878580] leading-relaxed">
+              <p className="text-sm text-[#6F6E69] dark:text-[#878580]">
                 Christmas morning on Salkantay Pass, and Huayna Picchu above the ruins.
               </p>
             </Link>
 
             <Link href="/hikes?trip=STA-09" className="group block no-underline p-2.5 sm:p-3 border border-[#E6E4D9]/90 dark:border-[#282726]/90 bg-[#FFFCF0]/85 dark:bg-[#161615]/85 backdrop-blur-[4px] rounded-sm space-y-1 hover:border-[#6F6E69] dark:hover:border-[#878580] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-              <div className="flex flex-wrap items-baseline justify-between font-mono text-[11px] text-[#6F6E69] dark:text-[#878580]">
-                <span className="font-bold text-[#100F0F] dark:text-[#CECDC3]">White Mountains</span>
+              <div className="flex flex-wrap items-baseline justify-between text-xs text-[#6F6E69] dark:text-[#878580]">
+                <span>White Mountains</span>
                 <span>Aug 2025</span>
               </div>
-              <h3 className="font-serif text-sm font-bold text-[#100F0F] dark:text-[#CECDC3]">
+              <h3 className="text-base font-semibold text-[#100F0F] dark:text-[#CECDC3]">
                 <span className="group-hover:underline">
                   Pemi Loop in a day
                 </span>
               </h3>
-              <p className="text-xs text-[#6F6E69] dark:text-[#878580] leading-relaxed">
+              <p className="text-sm text-[#6F6E69] dark:text-[#878580]">
                 31 miles over Franconia Ridge, from 3:30 a.m. to 7:50 p.m.
               </p>
             </Link>
@@ -223,14 +220,14 @@ export default function Home() {
         {/* A few photos */}
         <section className="space-y-2">
           <div className="flex items-baseline justify-between border-b border-[#E6E4D9] dark:border-[#282726] pb-1">
-            <h2 className="font-serif text-base sm:text-lg font-bold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
+            <h2 className="text-lg font-semibold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">
               Photos
             </h2>
             <Link
               href="/photos"
-              className="font-mono text-xs text-[#6F6E69] dark:text-[#878580] hover:text-[#100F0F] dark:hover:text-[#CECDC3]"
+              className="text-xs text-[#6F6E69] dark:text-[#878580] hover:text-[#100F0F] dark:hover:text-[#CECDC3]"
             >
-              all photos &rarr;
+              All photos <Arrow to="next" />
             </Link>
           </div>
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
@@ -262,14 +259,14 @@ export default function Home() {
       <div className="relative z-10 mt-6 w-full space-y-3">
         <footer className="w-full rounded-sm border border-[#E6E4D9]/80 dark:border-[#282726]/80 bg-[#FFFCF0]/90 dark:bg-[#161615]/90 backdrop-blur-[3px] p-3 sm:p-3.5">
           <div className="border-b border-[#E6E4D9]/70 dark:border-[#282726]/70 pb-3 mb-4">
-            <h2 className="font-serif text-base text-[#100F0F] dark:text-[#CECDC3]">Currently</h2>
+            <h2 className="text-lg font-semibold tracking-tight text-[#100F0F] dark:text-[#CECDC3]">Currently</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-8">
             <div className="min-w-0 space-y-1.5">
-              <div className="flex items-center gap-2.5 font-mono text-[10px] uppercase tracking-widest text-[#6F6E69] dark:text-[#878580]">
+              <div className="flex items-center gap-2.5 text-xs text-[#6F6E69] dark:text-[#878580]">
                 <span>{spotifyData.isPlaying ? 'Listening now' : 'Last played'}</span>
                 {spotifyData.isPlaying && (
-                  <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 tracking-normal normal-case">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" /> live
                   </span>
                 )}
@@ -278,7 +275,7 @@ export default function Home() {
                 <p className="text-xs text-[#6F6E69] dark:text-[#878580]">Fetching stream…</p>
               ) : spotifyData.title ? (
                 <>
-                  <p className="font-serif text-sm leading-relaxed text-[#100F0F] dark:text-[#CECDC3] break-words">
+                  <p className="text-base font-medium leading-snug text-[#100F0F] dark:text-[#CECDC3] break-words">
                     {spotifyData.songUrl ? (
                       <a href={spotifyData.songUrl} target="_blank" rel="noopener noreferrer" className="no-underline hover:underline underline-offset-4">
                         {spotifyData.title}
@@ -293,19 +290,19 @@ export default function Home() {
             </div>
             <div className="min-w-0 space-y-1.5">
               <div className="flex items-baseline justify-between gap-3">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-[#6F6E69] dark:text-[#878580]">On my desk</p>
+                <p className="text-xs text-[#6F6E69] dark:text-[#878580]">On my desk</p>
                 <Link
                   href="/books"
-                  className="font-mono text-[10px] text-[#6F6E69] dark:text-[#878580] hover:text-[#100F0F] dark:hover:text-[#CECDC3]"
+                  className="text-xs text-[#6F6E69] dark:text-[#878580] hover:text-[#100F0F] dark:hover:text-[#CECDC3]"
                 >
-                  year in books &rarr;
+                  Year in books <Arrow to="next" />
                 </Link>
               </div>
               {isLoadingReading ? (
                 <p className="text-xs text-[#6F6E69] dark:text-[#878580]">Fetching book…</p>
               ) : readingData.title ? (
                 <>
-                  <p className="font-serif text-sm italic leading-relaxed text-[#100F0F] dark:text-[#CECDC3]">
+                  <p className="text-base font-medium leading-snug text-[#100F0F] dark:text-[#CECDC3]">
                     {readingData.bookUrl ? (
                       <a href={readingData.bookUrl} target="_blank" rel="noopener noreferrer" className="no-underline hover:underline underline-offset-4">
                         {readingData.title}
@@ -316,19 +313,19 @@ export default function Home() {
                 </>
               ) : (
                 <a href="https://hardcover.app/@allenliu/" target="_blank" rel="noopener noreferrer" className="text-xs text-[#6F6E69] dark:text-[#878580] hover:underline underline-offset-4">
-                  My shelf on Hardcover ↗
+                  My shelf on Hardcover <Arrow to="out" />
                 </a>
               )}
             </div>
           </div>
         </footer>
-        <div className="flex min-h-6 items-center justify-between gap-4 font-mono text-[10px] text-[#6F6E69] dark:text-[#878580]">
+        <div className="flex min-h-6 items-center justify-between gap-4 text-xs text-[#6F6E69] dark:text-[#878580]">
           <span>{lastUpdated && <>Last updated {lastUpdated}</>}</span>
           <span className="inline-flex shrink-0 items-center gap-2 text-[#718F7C] dark:text-[#9BAA93]">
             <svg className="scroll-tree h-5 w-3.5" viewBox="0 0 18 26" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M9 2 5 8h2L3 14h3l-4 6h14l-4-6h3l-4-6h2L9 2Z M9 20v4" />
             </svg>
-            <span>scroll to reveal</span>
+            <span>Scroll to reveal</span>
           </span>
         </div>
       </div>

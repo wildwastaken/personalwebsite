@@ -17,7 +17,7 @@ export function Figures({ figures }: { figures: NonNullable<PostSection['figures
             loading="lazy"
             className={`w-full rounded-lg border ${rule} bg-[#F2F0E5] dark:bg-[#1C1B1A]`}
           />
-          {f.caption && <figcaption className={`font-mono text-[11px] leading-snug ${muted}`}>{f.caption}</figcaption>}
+          {f.caption && <figcaption className={`text-xs leading-snug ${muted}`}>{f.caption}</figcaption>}
         </figure>
       ))}
     </div>
@@ -38,10 +38,10 @@ export async function CodeBlock({ code }: { code: NonNullable<PostSection['code'
   return (
     <figure className="space-y-1.5">
       <div
-        className={`code-block overflow-x-auto rounded-lg border ${rule} bg-[#F2F0E5] dark:bg-[#1C1B1A] p-4 text-[12.5px] leading-relaxed font-mono`}
+        className={`code-block overflow-x-auto rounded-lg border ${rule} bg-[#F2F0E5] dark:bg-[#1C1B1A] p-4 text-[13px] leading-relaxed font-mono`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
-      <figcaption className={`font-mono text-[11px] ${muted}`}>
+      <figcaption className={`text-xs ${muted}`}>
         {code.lang}
         {code.caption ? ` · ${code.caption}` : ''}
       </figcaption>
@@ -53,15 +53,15 @@ export function Bars({ bars }: { bars: NonNullable<PostSection['bars']> }) {
   return (
     <figure className={`rounded-lg border ${rule} p-4 space-y-2.5`}>
       {bars.rows.map((r) => (
-        <div key={r.label} className="grid grid-cols-[7.5rem_1fr_3rem] items-center gap-3 font-mono text-xs">
+        <div key={r.label} className="grid grid-cols-[7.5rem_1fr_3rem] items-center gap-3 text-xs">
           <span className={muted}>{r.label}</span>
           <span className="h-2.5 rounded-full bg-[#E6E4D9] dark:bg-[#282726] overflow-hidden">
             <span className="block h-full rounded-full bg-[#3A6B4F] dark:bg-[#8FB79C]" style={{ width: `${r.value * 100}%` }} />
           </span>
-          <span className="text-right text-[#100F0F] dark:text-[#CECDC3]">{r.display}</span>
+          <span className="text-right tabular-nums text-[#100F0F] dark:text-[#CECDC3]">{r.display}</span>
         </div>
       ))}
-      <figcaption className={`pt-1 font-mono text-[11px] leading-snug ${muted}`}>{bars.caption}</figcaption>
+      <figcaption className={`pt-1 text-xs leading-snug ${muted}`}>{bars.caption}</figcaption>
     </figure>
   )
 }
@@ -83,13 +83,13 @@ export function ThesisPipeline() {
             key={s.title}
             className={`relative rounded-lg border ${rule} p-3 bg-[#F2F0E5]/60 dark:bg-[#1C1B1A]`}
           >
-            <span className={`font-mono text-[10px] ${muted}`}>0{i + 1}</span>
-            <p className="font-serif text-sm font-bold text-[#100F0F] dark:text-[#CECDC3] leading-tight mt-0.5">{s.title}</p>
-            <p className={`font-mono text-[10.5px] leading-snug mt-1 ${muted}`}>{s.body}</p>
+            <span className={`text-xs ${muted}`}>0{i + 1}</span>
+            <p className="text-sm font-semibold text-[#100F0F] dark:text-[#CECDC3] leading-tight mt-0.5">{s.title}</p>
+            <p className={`text-xs leading-snug mt-1 ${muted}`}>{s.body}</p>
           </li>
         ))}
       </ol>
-      <figcaption className={`font-mono text-[11px] ${muted}`}>
+      <figcaption className={`text-xs ${muted}`}>
         Podcast side: tens of thousands of episodes, transcribed and cut into overlapping 240-word passages, then indexed by word and character trigram.
       </figcaption>
     </figure>
