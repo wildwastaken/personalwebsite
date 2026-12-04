@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { FullscreenControl, Layer, Marker, NavigationControl, Source, type MapRef } from '@vis.gl/react-mapbox'
 import type { Hike } from '@/lib/hikes'
 import hikeRoutes from '@/lib/generated/hike-routes.json'
+import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react'
 import 'mapbox-gl/dist/mapbox-gl.css'
 
 /** What the map should frame: one hike, a region's hikes, or the whole globe. */
@@ -21,6 +22,9 @@ interface ExpeditionMapProps {
 }
 
 type LngLat = [number, number]
+
+const VIEW_BUTTON = 'grid h-11 place-items-center px-3 transition-colors hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white'
+const DEGREES_PER_SECOND = 12
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
 const MAP_STYLE = 'mapbox://styles/mapbox/satellite-streets-v12'
@@ -68,6 +72,8 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
   const lastFlight = useRef<MapDestination | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [attempt, setAttempt] = useState(0)
+  const [circling, setCircling] = useState(false)
+  const circleFrame = useRef(0)
   const allRoutes = useMemo(() => routeFeatures(hikes), [hikes])
   // Up close, markers on other continents would be projected over the terrain, so leave them out.
   const country = destination.world ? null : destination.hikes[0]?.country
@@ -92,6 +98,9 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
 
   useEffect(() => {
     if (status !== 'ready' || !mapRef.current || lastFlight.current?.requestId === destination.requestId) return
+    // One more turn of the circle would cancel the flight, so stop it first.
+    cancelAnimationFrame(circleFrame.current)
+    setCircling(false)
     const from = lastFlight.current
     // Quick hops between neighbors, a longer flight across the globe, none on first load.
     const nearby = from?.hikes[0]?.country === destination.hikes[0]?.country
@@ -99,7 +108,40 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
     lastFlight.current = destination
   }, [status, destination])
 
+  useEffect(() => {
+    const map = mapRef.current
+    if (!circling || !map) return
+    let last = performance.now()
+    circleFrame.current = requestAnimationFrame(function turn(now) {
+      // Cap the step so the view doesn't jump after the tab was in the background.
+      map.setBearing(map.getBearing() + Math.min(now - last, 100) / 1000 * DEGREES_PER_SECOND)
+      last = now
+      circleFrame.current = requestAnimationFrame(turn)
+    })
+    // Grabbing the map hands control back.
+    const stop = () => setCircling(false)
+    const canvas = map.getCanvasContainer()
+    canvas.addEventListener('pointerdown', stop)
+    return () => {
+      cancelAnimationFrame(circleFrame.current)
+      canvas.removeEventListener('pointerdown', stop)
+    }
+  }, [circling])
+
+  const turn = (degrees: number) => {
+    const map = mapRef.current
+    if (!map) return
+    setCircling(false)
+    map.easeTo({ bearing: map.getBearing() + degrees, duration: 900 })
+  }
+
+  const toggleCircling = () => {
+    mapRef.current?.stop()
+    setCircling(value => !value)
+  }
+
   const retry = () => {
+    setCircling(false)
     lastFlight.current = null
     setAttempt(value => value + 1)
     setStatus('loading')
@@ -133,6 +175,16 @@ export default function ExpeditionMap({ hikes, selectedHike, destination, onSele
           </Source>
           <NavigationControl position="top-right" visualizePitch />
           <FullscreenControl position="top-right" />
+          {!destination.world && (
+            <div role="group" aria-label="Look from another side" className="absolute left-2.5 top-2.5 z-10 flex overflow-hidden rounded-full bg-[#100F0F]/80 font-sans text-sm font-medium text-white">
+              <button type="button" aria-label="Turn left" title="Turn left" onClick={() => turn(-45)} className={VIEW_BUTTON}><RotateCcw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /></button>
+              <button type="button" onClick={toggleCircling} className={`${VIEW_BUTTON} grid-flow-col gap-1.5`}>
+                {circling ? <Pause className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /> : <Play className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+                {circling ? 'Stop' : 'Circle'}
+              </button>
+              <button type="button" aria-label="Turn right" title="Turn right" onClick={() => turn(45)} className={VIEW_BUTTON}><RotateCw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" /></button>
+            </div>
+          )}
           {markers.map(hike => {
             const active = selectedHike?.num === hike.num
             return (
