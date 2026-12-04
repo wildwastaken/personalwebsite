@@ -12,6 +12,8 @@ import hikeModels from '@/lib/generated/hike-models.json'
 interface Model {
   file: string
   grid: number
+  box: number[]
+  parts: number
   relief: number
   heading: number
   goal: number[]
@@ -19,13 +21,13 @@ interface Model {
 }
 
 const models = hikeModels as Record<string, Model>
-const RINGS = 150
-const SEGMENTS = 360
+const RINGS = 220
+const SEGMENTS = 480
 const BASE = -0.07
 const FOV = 26
 const TILT = { start: 0.6, min: 0.2, max: 1.25 } // radians above the horizon
-const MAX_ZOOM = 3
-const REACH = 0.8 // how far from the center two fingers can move the view
+const MAX_ZOOM = { plain: 3, sharp: 6 }
+const REACH = 0.8 // how far from the center the view can slide
 
 export interface Place {
   label: string
@@ -44,6 +46,7 @@ interface Subject {
   tilt: { start: number; min: number; max: number }
   /** Terrain only. The globe turns instead of sliding. */
   heightAt?: (x: number, z: number) => number
+  ground?: THREE.MeshBasicMaterial
 }
 
 const radians = THREE.MathUtils.degToRad
@@ -69,6 +72,43 @@ function loadAssets(model: Model) {
     cache.set(model.file, assets)
   }
   return assets
+}
+
+const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
+
+/** A much sharper photo than the baked one, from Mapbox. Resolves to null without a token. */
+async function loadSharpPhoto({ box: [west, south, east, north], parts }: Model) {
+  if (!MAPBOX_TOKEN) return null
+  // Mapbox maps stretch with latitude, so split the box where Mapbox would.
+  const toY = (lat: number) => Math.asinh(Math.tan(radians(lat)))
+  const toLat = (y: number) => THREE.MathUtils.radToDeg(Math.atan(Math.sinh(y)))
+  const top = toY(north), tall = top - toY(south), wide = east - west
+  const tiles = await Promise.all(Array.from({ length: parts * parts }, async (_, i) => {
+    const col = i % parts, row = Math.floor(i / parts)
+    const bounds = [west + wide * col / parts, toLat(top - tall * (row + 1) / parts), west + wide * (col + 1) / parts, toLat(top - tall * row / parts)]
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    // Credited under the model instead of on the photo, whose corners are cut off.
+    image.src = `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/[${bounds.map(v => v.toFixed(6)).join(',')}]/1280x1280@2x?attribution=false&logo=false&access_token=${MAPBOX_TOKEN}`
+    await image.decode()
+    return image
+  }))
+  if (parts === 1) return tiles[0]
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 4096
+  const size = canvas.width / parts
+  const ctx = canvas.getContext('2d')!
+  ctx.imageSmoothingQuality = 'high'
+  tiles.forEach((tile, i) => ctx.drawImage(tile, i % parts * size, Math.floor(i / parts) * size, size, size))
+  return canvas
+}
+
+function makePhotoTexture(photo: HTMLImageElement | HTMLCanvasElement) {
+  const texture = new THREE.Texture(photo)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 8
+  texture.needsUpdate = true
+  return texture
 }
 
 function buildTerrain(model: Model, { heights, photo }: Assets): Subject {
@@ -97,10 +137,7 @@ function buildTerrain(model: Model, { heights, photo }: Assets): Subject {
   surface.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   surface.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   surface.setIndex(index)
-  const texture = new THREE.Texture(photo)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
-  texture.needsUpdate = true
+  const ground = new THREE.MeshBasicMaterial({ map: makePhotoTexture(photo), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
 
   // The cut edge, darker toward the bottom.
   const wall: number[] = [], colors: number[] = [], wallIndex: number[] = []
@@ -118,7 +155,7 @@ function buildTerrain(model: Model, { heights, photo }: Assets): Subject {
 
   const group = new THREE.Group()
   group.add(
-    new THREE.Mesh(surface, new THREE.MeshBasicMaterial({ map: texture, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })),
+    new THREE.Mesh(surface, ground),
     new THREE.Mesh(edge, new THREE.MeshBasicMaterial({ vertexColors: true })),
   )
 
@@ -154,13 +191,13 @@ function buildTerrain(model: Model, { heights, photo }: Assets): Subject {
   group.add(goal)
 
   const outline = [[1, BASE]]
-  for (let ring = RINGS; ring > 0; ring -= 15) {
+  for (let ring = RINGS; ring > 0; ring -= 20) {
     let top = 0
     for (let k = 0; k <= SEGMENTS; k++) top = Math.max(top, positions[(ring * (SEGMENTS + 1) + k) * 3 + 1])
     outline.push([ring / RINGS, top])
   }
 
-  return { group, outline, lines, dots: [goal], heading: radians(model.heading), tilt: TILT, heightAt }
+  return { group, outline, lines, dots: [goal], heading: radians(model.heading), tilt: TILT, heightAt, ground }
 }
 
 function makeDot() {
@@ -189,12 +226,8 @@ function loadGlobe() {
 
 // Longitude is the heading and latitude the tilt, so looking at a place means using its coordinates.
 function buildGlobe(photo: HTMLImageElement, places: Place[]): Subject {
-  const texture = new THREE.Texture(photo)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.anisotropy = 8
-  texture.needsUpdate = true
   const group = new THREE.Group()
-  group.add(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texture })))
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: makePhotoTexture(photo) })))
   const dots = places.map(({ lat, lng }) => {
     const dot = makeDot()
     const a = radians(lat), b = radians(lng)
@@ -234,6 +267,7 @@ function createViewer(box: HTMLElement, labels: HTMLElement, onTurn: () => void,
   let subject: Subject | null = null
   let heading = 0, tilt = TILT.start, zoom = 1
   let panX = 0, panZ = 0
+  let maxZoom = MAX_ZOOM.plain
   let spin = 0 // radians per ms left over after letting go
   let intro: { from: number; to: number; start: number } | null = null
   let queued = 0, last = 0
@@ -326,36 +360,50 @@ function createViewer(box: HTMLElement, labels: HTMLElement, onTurn: () => void,
     return clamp(value, min, max)
   }
 
+  // Zooming out also drifts back to the center, so the model ends up where it started.
   const setZoom = (value: number) => {
-    zoom = clamp(value, 1, MAX_ZOOM)
-    onMoved(true)
+    const before = zoom
+    zoom = clamp(value, 1, maxZoom)
+    if (zoom < before) {
+      panX *= (zoom - 1) / (before - 1)
+      panZ *= (zoom - 1) / (before - 1)
+    }
+    onMoved(zoom > 1 || Math.hypot(panX, panZ) > 0.01)
     invalidate()
   }
 
-  // Slides the view by screen pixels. Returns false when it is already at its limit.
-  const slide = (dx: number, dy: number) => {
+  // Spins and tilts by screen pixels. Returns false when only a tilt was asked for and it's at its limit.
+  const rotate = (dx: number, dy: number) => {
     intro = null
     spin = 0
-    const before = [panX, panZ, heading, tilt]
-    if (subject?.heightAt) {
-      const scale = framed.distance / zoom * 2 * Math.tan(radians(FOV / 2)) / box.clientHeight
-      const right = dx * scale, toward = dy * scale / Math.max(Math.sin(tilt), 0.4)
-      panX += Math.cos(heading) * right + Math.sin(heading) * toward
-      panZ += -Math.sin(heading) * right + Math.cos(heading) * toward
-      const off = Math.hypot(panX, panZ)
-      if (off > REACH) {
-        panX *= REACH / off
-        panZ *= REACH / off
-      }
-    } else {
-      heading += dx / box.clientWidth * Math.PI / zoom
-      tilt = limitTilt(tilt - dy * 0.005 / zoom)
-    }
-    if (Math.abs(panX - before[0]) + Math.abs(panZ - before[1]) + Math.abs(heading - before[2]) + Math.abs(tilt - before[3]) < 0.0005) return false
+    const before = tilt
+    heading += dx / box.clientWidth * Math.PI / (subject?.heightAt ? 1 : zoom)
+    tilt = limitTilt(tilt - dy * 0.005)
+    if (Math.abs(dx) < 0.5 && tilt === before) return false
     onTurn()
-    onMoved(true)
     invalidate()
     return true
+  }
+
+  // Slides across the terrain by screen pixels. The globe has nowhere to slide, so it turns.
+  const slide = (dx: number, dy: number) => {
+    if (!subject?.heightAt) {
+      rotate(dx, dy)
+      return
+    }
+    intro = null
+    spin = 0
+    const scale = framed.distance / zoom * 2 * Math.tan(radians(FOV / 2)) / box.clientHeight
+    const right = dx * scale, toward = dy * scale / Math.max(Math.sin(tilt), 0.4)
+    panX += Math.cos(heading) * right + Math.sin(heading) * toward
+    panZ += -Math.sin(heading) * right + Math.cos(heading) * toward
+    const off = Math.hypot(panX, panZ)
+    if (off > REACH) {
+      panX *= REACH / off
+      panZ *= REACH / off
+    }
+    onMoved(true)
+    invalidate()
   }
 
   let drag: { id: number; x: number; y: number; time: number } | null = null
@@ -371,6 +419,11 @@ function createViewer(box: HTMLElement, labels: HTMLElement, onTurn: () => void,
     if (!drag || event.pointerId !== drag.id) return
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y
     if (!dx && !dy) return
+    if (event.shiftKey) {
+      slide(-dx, -dy)
+      drag = { id: drag.id, x: event.clientX, y: event.clientY, time: event.timeStamp }
+      return
+    }
     // Once across the model is half a turn.
     const turn = -dx / box.clientWidth * Math.PI / (subject?.heightAt ? 1 : zoom)
     heading += turn
@@ -398,14 +451,20 @@ function createViewer(box: HTMLElement, labels: HTMLElement, onTurn: () => void,
     invalidate()
   }
 
-  // Two fingers on a trackpad arrive as wheel events, and a pinch as ctrl+wheel. A swipe moves the
-  // view if it starts sideways or the model was just used; otherwise it is someone scrolling past.
-  let engaged = false, swipe: 'view' | 'page' = 'page', lastWheel = -Infinity
+  // Two fingers on a trackpad arrive as wheel events, and a pinch as ctrl+wheel. A swipe turns the
+  // model if it starts sideways or the model was just used; otherwise it is someone scrolling past.
+  let engaged = false, swipe: 'model' | 'page' = 'page', lastWheel = -Infinity
   const wheel = (event: WheelEvent) => {
     if (event.ctrlKey || event.metaKey) {
       event.preventDefault()
       engaged = true
+      const before = zoom
       setZoom(zoom * Math.exp(-clamp(event.deltaY, -40, 40) * 0.01))
+      if (zoom > before && subject?.heightAt) {
+        // Keep the spot under the cursor where it is.
+        const rect = box.getBoundingClientRect(), pull = zoom / before - 1
+        slide((event.clientX - rect.left - rect.width / 2) * pull, (event.clientY - rect.top - rect.height / 2) * pull)
+      }
       return
     }
     const { deltaX, deltaY } = event
@@ -414,11 +473,11 @@ function createViewer(box: HTMLElement, labels: HTMLElement, onTurn: () => void,
     if (starting) {
       const notched = event.deltaMode !== 0 || (!deltaX && Math.abs(deltaY) >= 100) // a mouse wheel
       const sideways = Math.abs(deltaX) > Math.abs(deltaY)
-      swipe = !notched && (engaged || sideways) ? 'view' : 'page'
+      swipe = !notched && (engaged || sideways) ? 'model' : 'page'
     }
     if (swipe === 'page') return
-    // At the edge, a new up or down swipe goes back to scrolling the page.
-    if (!slide(deltaX, deltaY) && starting && Math.abs(deltaY) > Math.abs(deltaX)) {
+    // Once it can't tilt further, a new up or down swipe goes back to scrolling the page.
+    if (!rotate(deltaX, deltaY) && starting) {
       swipe = 'page'
       return
     }
@@ -485,11 +544,19 @@ function createViewer(box: HTMLElement, labels: HTMLElement, onTurn: () => void,
       }
       subject = next
       scene.add(subject.group)
+      maxZoom = MAX_ZOOM.plain
       framed = { tilt: NaN, aspect: NaN, distance: 8, middle: 0 }
       // A short turn on arrival shows that it's a 3D model.
       reset(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     },
     reset: () => reset(false),
+    sharpen(photo: HTMLImageElement | HTMLCanvasElement) {
+      if (!subject?.ground) return
+      subject.ground.map?.dispose()
+      subject.ground.map = makePhotoTexture(photo)
+      maxZoom = MAX_ZOOM.sharp
+      invalidate()
+    },
     destroy() {
       cancelAnimationFrame(queued)
       observer.disconnect()
@@ -556,6 +623,8 @@ export default function HikeModel({ hike, next, places, onPlace }: HikeModelProp
       setOnGlobe(!hike)
       setStatus('ready')
       loadAssets(models[next.num]).catch(() => {})
+      // Without the sharp photo the baked one just stays.
+      if (hike) loadSharpPhoto(models[hike.num]).then(photo => { if (current && photo) viewer.current?.sharpen(photo) }).catch(() => {})
     }).catch(() => { if (current) setStatus('error') })
     return () => { current = false }
   }, [hike, next, places, attempt])
@@ -577,7 +646,7 @@ export default function HikeModel({ hike, next, places, onPlace }: HikeModelProp
         ))}
       </div>
       {status === 'loading' && <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-[#6F6E69] dark:text-[#878580]">Loading the terrain…</p>}
-      {status === 'ready' && <p aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-[#6F6E69] dark:text-[#878580] transition-opacity duration-500 ${turned || moved ? 'opacity-0' : ''}`}>{onGlobe ? 'Drag to spin' : 'Drag to turn, two fingers to move'}</p>}
+      {status === 'ready' && <p aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-[#6F6E69] dark:text-[#878580] transition-opacity duration-500 ${turned || moved ? 'opacity-0' : ''}`}>Drag<span className="[@media(pointer:coarse)]:hidden"> or swipe with two fingers</span> to spin</p>}
       {status === 'ready' && moved && <button type="button" onClick={() => viewer.current?.reset()} className="absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#100F0F]/80 px-4 py-2 text-sm font-medium text-white hover:bg-[#100F0F]">Reset view</button>}
       {status === 'error' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">

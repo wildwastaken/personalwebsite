@@ -15,7 +15,7 @@ const mod = { exports: {} }
 new Function('module', 'exports', ts.transpileModule(fs.readFileSync(path.join(root, 'lib/hikes.ts'), 'utf8'), { compilerOptions: { module: 'commonjs' } }).outputText)(mod, mod.exports)
 const { hikes } = mod.exports
 
-const GRID = 321      // elevation samples per side
+const GRID = 449      // elevation samples per side
 const IMAGE = 1536    // texture pixels per side
 const MIN_RADIUS = 1700 // meters; the imagery is 10 m per pixel, so closer than this turns to mush
 
@@ -186,6 +186,8 @@ async function build(hike, index) {
   console.log(hike.name, `| radius ${(radius / 1000).toFixed(1)} km, relief ${Math.round(max - min)} m x${exaggeration.toFixed(2)}, from ${view.heading}°, ${Math.round(view.seen * 100)}% of trail visible, ${Math.round(jpg.size / 1024)} KB`)
   return [hike.num, {
     file: name, grid: GRID,
+    box: box.map(v => Math.round(v * 1e6) / 1e6), // west, south, east, north
+    parts: radius > 5000 ? 2 : 1, // wide areas need more than one sharp photo per side
     relief: r4((max - min) * exaggeration / radius), // height of the model; its radius is 1
     heading: view.heading,
     goal: local([hike.lng, hike.lat]).map(r4),

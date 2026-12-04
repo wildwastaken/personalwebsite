@@ -30,7 +30,7 @@ for (const card of cards) {
     react: h.hooks, 'next/dynamic': () => 'hike-model',
     'next/navigation': {useSearchParams: () => query},
     'lucide-react': {ChevronDown: 'icon', ChevronLeft: 'icon', ChevronRight: 'icon'}, '@/lib/hikes': data, '@/components/GalleryImage': 'photo', '@/components/PhotoViewer': 'viewer',
-  }).default
+  }, {process: {env: {}}}).default
   const render = () => h.render(Hikes)
   const shown = () => find(render(), node => node.type === 'hike-model').props.hike.num
   const button = label => find(render(), node => node.type === 'button' && node.props['aria-label']?.startsWith(label))
