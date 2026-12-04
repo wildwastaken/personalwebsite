@@ -111,6 +111,38 @@ function makePhotoTexture(photo: HTMLImageElement | HTMLCanvasElement) {
   return texture
 }
 
+/**
+ * Mapbox's photo of Machu Picchu has whole cliffs in black shadow, with nothing in them to bring up.
+ * Fill them with the color and forest of the land around them, shaded by the shape of the terrain.
+ */
+function fillShadows(ground: THREE.MeshBasicMaterial) {
+  ground.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSlope;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSlope = normal;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vSlope;
+        float brightness(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec2 texel = vMapUv * vec2(textureSize(map, 0));
+          float level = 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel))));
+          float around = sqrt(brightness(textureLod(map, vMapUv, max(level, 3.0)).rgb));
+          float here = sqrt(brightness(diffuseColor.rgb));
+          float shade = max(1.0 - smoothstep(0.05, 0.19, around), 0.7 - 0.7 * smoothstep(0.03, 0.15, here));
+          vec3 land = textureLod(map, vMapUv, 8.0).rgb;
+          land *= 0.036 / max(brightness(land), 0.001);
+          float relief = clamp(0.5 + 0.95 * dot(normalize(vSlope), normalize(vec3(0.65, 0.4, 0.65))), 0.25, 1.4);
+          // Treetops, mirrored from a sunlit forest in the same photo.
+          vec2 forest = vec2(0.2, 0.7) + 0.17 * abs(fract(vMapUv / 0.34) * 2.0 - 1.0);
+          float trees = brightness(textureLod(map, forest, max(level, 0.0)).rgb) / brightness(textureLod(map, forest, 5.0).rgb);
+          diffuseColor.rgb += land * relief * clamp(trees, 0.3, 2.0) * shade;
+        }`)
+  }
+  ground.needsUpdate = true
+}
+
 function buildTerrain(model: Model, { heights, photo }: Assets): Subject {
   const { grid, relief } = model
   const heightAt = (x: number, z: number) => {
@@ -120,12 +152,15 @@ function buildTerrain(model: Model, { heights, photo }: Assets): Subject {
     return ((heights[p] * (1 - u) + heights[p + 1] * u) * (1 - v) + (heights[p + grid] * (1 - u) + heights[p + grid + 1] * u) * v) / 65535 * relief
   }
 
-  const positions: number[] = [], uvs: number[] = [], index: number[] = []
+  const positions: number[] = [], normals: number[] = [], uvs: number[] = [], index: number[] = []
+  const cell = 2 / (grid - 1), slope = new THREE.Vector3()
   for (let r = 0; r <= RINGS; r++) {
     for (let s = 0; s <= SEGMENTS; s++) {
       const a = s / SEGMENTS * Math.PI * 2
       const x = Math.sin(a) * r / RINGS, z = Math.cos(a) * r / RINGS
       positions.push(x, heightAt(x, z), z)
+      slope.set(heightAt(x - cell, z) - heightAt(x + cell, z), 2 * cell, heightAt(x, z - cell) - heightAt(x, z + cell)).normalize()
+      normals.push(slope.x, slope.y, slope.z)
       uvs.push((x + 1) / 2, (1 - z) / 2)
       if (r < RINGS && s < SEGMENTS) {
         const p = r * (SEGMENTS + 1) + s, q = p + SEGMENTS + 1
@@ -135,6 +170,7 @@ function buildTerrain(model: Model, { heights, photo }: Assets): Subject {
   }
   const surface = new THREE.BufferGeometry()
   surface.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  surface.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
   surface.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
   surface.setIndex(index)
   const ground = new THREE.MeshBasicMaterial({ map: makePhotoTexture(photo), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 })
@@ -550,10 +586,11 @@ function createViewer(box: HTMLElement, labels: HTMLElement, onTurn: () => void,
       reset(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     },
     reset: () => reset(false),
-    sharpen(photo: HTMLImageElement | HTMLCanvasElement) {
+    sharpen(photo: HTMLImageElement | HTMLCanvasElement, shadowed: boolean) {
       if (!subject?.ground) return
       subject.ground.map?.dispose()
       subject.ground.map = makePhotoTexture(photo)
+      if (shadowed) fillShadows(subject.ground)
       maxZoom = MAX_ZOOM.sharp
       invalidate()
     },
@@ -624,7 +661,7 @@ export default function HikeModel({ hike, next, places, onPlace }: HikeModelProp
       setStatus('ready')
       loadAssets(models[next.num]).catch(() => {})
       // Without the sharp photo the baked one just stays.
-      if (hike) loadSharpPhoto(models[hike.num]).then(photo => { if (current && photo) viewer.current?.sharpen(photo) }).catch(() => {})
+      if (hike) loadSharpPhoto(models[hike.num]).then(photo => { if (current && photo) viewer.current?.sharpen(photo, hike.num === 'STA-01') }).catch(() => {})
     }).catch(() => { if (current) setStatus('error') })
     return () => { current = false }
   }, [hike, next, places, attempt])
