@@ -25,6 +25,26 @@ const BASE = -0.07
 const FOV = 26
 const TILT = { start: 0.6, min: 0.2, max: 1.25 } // radians above the horizon
 const MAX_ZOOM = 3
+const REACH = 0.8 // how far from the center two fingers can move the view
+
+export interface Place {
+  label: string
+  count: number
+  lat: number
+  lng: number
+}
+
+/** What the viewer needs from either a hike's terrain or the globe. */
+interface Subject {
+  group: THREE.Group
+  outline: number[][] // [radius, height] points that must stay in frame
+  lines: LineMaterial[]
+  dots: THREE.Sprite[]
+  heading: number
+  tilt: { start: number; min: number; max: number }
+  /** Terrain only. The globe turns instead of sliding. */
+  heightAt?: (x: number, z: number) => number
+}
 
 const radians = THREE.MathUtils.degToRad
 const clamp = THREE.MathUtils.clamp
@@ -51,7 +71,7 @@ function loadAssets(model: Model) {
   return assets
 }
 
-function buildTerrain(model: Model, { heights, photo }: Assets) {
+function buildTerrain(model: Model, { heights, photo }: Assets): Subject {
   const { grid, relief } = model
   const heightAt = (x: number, z: number) => {
     const gx = clamp((x + 1) / 2 * (grid - 1), 0, grid - 1.001)
@@ -129,16 +149,8 @@ function buildTerrain(model: Model, { heights, photo }: Assets) {
     add('#FFC247', 4, 3, { transparent: true, depthWrite: false })
   }
 
-  const dot = document.createElement('canvas')
-  dot.width = dot.height = 64
-  const ctx = dot.getContext('2d')!
-  ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fillStyle = '#100F0F'; ctx.fill()
-  ctx.beginPath(); ctx.arc(32, 32, 22, 0, Math.PI * 2); ctx.fillStyle = '#FFC247'; ctx.fill()
-  const dotTexture = new THREE.CanvasTexture(dot)
-  dotTexture.colorSpace = THREE.SRGBColorSpace
-  const goal = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture, sizeAttenuation: false, depthTest: false }))
+  const goal = makeDot()
   goal.position.set(model.goal[0], heightAt(model.goal[0], model.goal[1]) + 0.008, model.goal[1])
-  goal.renderOrder = 4
   group.add(goal)
 
   const outline = [[1, BASE]]
@@ -148,24 +160,69 @@ function buildTerrain(model: Model, { heights, photo }: Assets) {
     outline.push([ring / RINGS, top])
   }
 
-  return {
-    group, lines, goal, outline,
-    dispose() {
-      group.traverse(object => {
-        const { geometry, material } = object as THREE.Mesh
-        geometry?.dispose()
-        if (material) {
-          const { map } = material as THREE.MeshBasicMaterial
-          map?.dispose();
-          (material as THREE.Material).dispose()
-        }
-      })
-    },
-  }
+  return { group, outline, lines, dots: [goal], heading: radians(model.heading), tilt: TILT, heightAt }
 }
 
-/** Owns the canvas: one terrain at a time, turned by dragging, drawn only when something moves. */
-function createViewer(box: HTMLElement, onTurn: () => void) {
+function makeDot() {
+  const dot = document.createElement('canvas')
+  dot.width = dot.height = 64
+  const ctx = dot.getContext('2d')!
+  ctx.beginPath(); ctx.arc(32, 32, 30, 0, Math.PI * 2); ctx.fillStyle = '#100F0F'; ctx.fill()
+  ctx.beginPath(); ctx.arc(32, 32, 22, 0, Math.PI * 2); ctx.fillStyle = '#FFC247'; ctx.fill()
+  const texture = new THREE.CanvasTexture(dot)
+  texture.colorSpace = THREE.SRGBColorSpace
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, sizeAttenuation: false, depthTest: false }))
+  sprite.renderOrder = 4
+  return sprite
+}
+
+let globePhoto: Promise<HTMLImageElement> | null = null
+function loadGlobe() {
+  if (!globePhoto) {
+    const photo = new Image()
+    photo.src = '/hike-models/earth.jpg'
+    globePhoto = photo.decode().then(() => photo)
+    globePhoto.catch(() => { globePhoto = null })
+  }
+  return globePhoto
+}
+
+// Longitude is the heading and latitude the tilt, so looking at a place means using its coordinates.
+function buildGlobe(photo: HTMLImageElement, places: Place[]): Subject {
+  const texture = new THREE.Texture(photo)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 8
+  texture.needsUpdate = true
+  const group = new THREE.Group()
+  group.add(new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texture })))
+  const dots = places.map(({ lat, lng }) => {
+    const dot = makeDot()
+    const a = radians(lat), b = radians(lng)
+    dot.position.set(Math.cos(a) * Math.sin(b), Math.sin(a), Math.cos(a) * Math.cos(b))
+    group.add(dot)
+    return dot
+  })
+  const outline = Array.from({ length: 13 }, (_, i) => radians(i * 15 - 90)).map(a => [Math.cos(a), Math.sin(a)])
+  return { group, outline, lines: [], dots, heading: radians(-65), tilt: { start: radians(28), min: -1.2, max: 1.2 } }
+}
+
+function disposeOf(subject: Subject) {
+  subject.group.traverse(object => {
+    const { geometry, material } = object as THREE.Mesh
+    // Sprites share one built-in geometry.
+    if (!(object instanceof THREE.Sprite)) geometry?.dispose()
+    if (material) {
+      (material as THREE.MeshBasicMaterial).map?.dispose();
+      (material as THREE.Material).dispose()
+    }
+  })
+}
+
+/**
+ * Owns the canvas: one subject at a time, drawn only when something moves.
+ * `labels` holds one element per dot on the globe, kept in place as it turns.
+ */
+function createViewer(box: HTMLElement, labels: HTMLElement, onTurn: () => void, onMoved: (moved: boolean) => void) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
   const canvas = renderer.domElement
@@ -174,9 +231,9 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 40)
 
-  let terrain: ReturnType<typeof buildTerrain> | null = null
-  let outline: number[][] = [[1, BASE]] // [radius, highest point at that radius]
+  let subject: Subject | null = null
   let heading = 0, tilt = TILT.start, zoom = 1
+  let panX = 0, panZ = 0
   let spin = 0 // radians per ms left over after letting go
   let intro: { from: number; to: number; start: number } | null = null
   let queued = 0, last = 0
@@ -188,7 +245,7 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
     let { distance, middle } = framed
     for (let pass = 0; pass < 8; pass++) {
       let left = 0, low = Infinity, high = -Infinity
-      for (const [radius, y] of outline) {
+      for (const [radius, y] of subject?.outline ?? []) {
         for (let a = 0; a <= 180; a += 15) {
           const x = Math.sin(radians(a)) * radius, z = Math.cos(radians(a)) * radius
           const depth = distance - z * cos - (y - middle) * sin
@@ -203,6 +260,21 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
       middle += ((high + low) / 2 - 0.05) * half * distance / Math.max(cos, 0.3) * 0.8
     }
     framed = { tilt, aspect: camera.aspect, distance, middle }
+  }
+
+  const point = new THREE.Vector3()
+  const placeLabels = () => {
+    if (!subject || subject.heightAt) return
+    subject.dots.forEach((dot, i) => {
+      // A dot is on the near side when the camera is above its horizon.
+      const near = dot.position.dot(camera.position) > 1.02
+      dot.visible = near
+      const label = labels.children[i] as HTMLElement | undefined
+      if (!label) return
+      point.copy(dot.position).project(camera)
+      label.style.visibility = near ? 'visible' : 'hidden'
+      label.style.transform = `translate(${(point.x + 1) / 2 * box.clientWidth}px, ${(1 - point.y) / 2 * box.clientHeight}px) translate(-50%, -14px)`
+    })
   }
 
   const draw = (now: number) => {
@@ -223,8 +295,13 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
 
     if (framed.tilt !== tilt || framed.aspect !== camera.aspect) frameModel()
     const distance = framed.distance / zoom
-    camera.position.set(Math.sin(heading) * Math.cos(tilt) * distance, framed.middle + Math.sin(tilt) * distance, Math.cos(heading) * Math.cos(tilt) * distance)
-    camera.lookAt(0, framed.middle, 0)
+    // Up close, look at the ground itself rather than the middle of the model.
+    const ground = subject?.heightAt?.(panX, panZ) ?? framed.middle
+    const y = framed.middle + (ground - framed.middle) * (1 - 1 / zoom)
+    camera.position.set(panX + Math.sin(heading) * Math.cos(tilt) * distance, y + Math.sin(tilt) * distance, panZ + Math.cos(heading) * Math.cos(tilt) * distance)
+    camera.lookAt(panX, y, panZ)
+    camera.updateMatrixWorld()
+    placeLabels()
     renderer.render(scene, camera)
     last = moving ? now : 0
     if (moving) invalidate()
@@ -237,16 +314,54 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
     renderer.setSize(width, height)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    terrain?.lines.forEach(line => line.resolution.set(width, height))
-    terrain?.goal.scale.setScalar(18 / height * 2 * Math.tan(radians(FOV / 2)))
+    subject?.lines.forEach(line => line.resolution.set(width, height))
+    subject?.dots.forEach(dot => dot.scale.setScalar(18 / height * 2 * Math.tan(radians(FOV / 2))))
     // Same frame, or the canvas would flash empty.
     cancelAnimationFrame(queued)
     draw(performance.now())
   }
 
+  const limitTilt = (value: number) => {
+    const { min, max } = subject?.tilt ?? TILT
+    return clamp(value, min, max)
+  }
+
+  const setZoom = (value: number) => {
+    zoom = clamp(value, 1, MAX_ZOOM)
+    onMoved(true)
+    invalidate()
+  }
+
+  // Slides the view by screen pixels. Returns false when it is already at its limit.
+  const slide = (dx: number, dy: number) => {
+    intro = null
+    spin = 0
+    const before = [panX, panZ, heading, tilt]
+    if (subject?.heightAt) {
+      const scale = framed.distance / zoom * 2 * Math.tan(radians(FOV / 2)) / box.clientHeight
+      const right = dx * scale, toward = dy * scale / Math.max(Math.sin(tilt), 0.4)
+      panX += Math.cos(heading) * right + Math.sin(heading) * toward
+      panZ += -Math.sin(heading) * right + Math.cos(heading) * toward
+      const off = Math.hypot(panX, panZ)
+      if (off > REACH) {
+        panX *= REACH / off
+        panZ *= REACH / off
+      }
+    } else {
+      heading += dx / box.clientWidth * Math.PI / zoom
+      tilt = limitTilt(tilt - dy * 0.005 / zoom)
+    }
+    if (Math.abs(panX - before[0]) + Math.abs(panZ - before[1]) + Math.abs(heading - before[2]) + Math.abs(tilt - before[3]) < 0.0005) return false
+    onTurn()
+    onMoved(true)
+    invalidate()
+    return true
+  }
+
   let drag: { id: number; x: number; y: number; time: number } | null = null
   const down = (event: PointerEvent) => {
     if (!event.isPrimary || event.button > 0) return
+    engaged = true
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp }
     spin = 0
     intro = null
@@ -257,11 +372,11 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
     const dx = event.clientX - drag.x, dy = event.clientY - drag.y
     if (!dx && !dy) return
     // Once across the model is half a turn.
-    const turn = -dx / box.clientWidth * Math.PI
+    const turn = -dx / box.clientWidth * Math.PI / (subject?.heightAt ? 1 : zoom)
     heading += turn
     spin = 0.6 * spin + 0.4 * turn / Math.max(event.timeStamp - drag.time, 4)
     // On touch, up and down scrolls the page.
-    if (event.pointerType !== 'touch') tilt = clamp(tilt + dy * 0.005, TILT.min, TILT.max)
+    if (event.pointerType !== 'touch') tilt = limitTilt(tilt + dy * 0.005)
     drag = { id: drag.id, x: event.clientX, y: event.clientY, time: event.timeStamp }
     if (Math.abs(dx) > 1) onTurn()
     invalidate()
@@ -278,47 +393,103 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
     event.preventDefault()
     intro = null
     heading += by[0] * 0.2
-    tilt = clamp(tilt + by[1] * 0.1, TILT.min, TILT.max)
+    tilt = limitTilt(tilt + by[1] * 0.1)
     onTurn()
     invalidate()
   }
-  // A trackpad pinch arrives as ctrl+wheel. Plain scrolling is left to the page.
+
+  // Two fingers on a trackpad arrive as wheel events, and a pinch as ctrl+wheel. A swipe moves the
+  // view if it starts sideways or the model was just used; otherwise it is someone scrolling past.
+  let engaged = false, swipe: 'view' | 'page' = 'page', lastWheel = -Infinity
   const wheel = (event: WheelEvent) => {
-    if (!event.ctrlKey && !event.metaKey) return
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault()
+      engaged = true
+      setZoom(zoom * Math.exp(-clamp(event.deltaY, -40, 40) * 0.01))
+      return
+    }
+    const { deltaX, deltaY } = event
+    const starting = event.timeStamp - lastWheel > 180
+    lastWheel = event.timeStamp
+    if (starting) {
+      const notched = event.deltaMode !== 0 || (!deltaX && Math.abs(deltaY) >= 100) // a mouse wheel
+      const sideways = Math.abs(deltaX) > Math.abs(deltaY)
+      swipe = !notched && (engaged || sideways) ? 'view' : 'page'
+    }
+    if (swipe === 'page') return
+    // At the edge, a new up or down swipe goes back to scrolling the page.
+    if (!slide(deltaX, deltaY) && starting && Math.abs(deltaY) > Math.abs(deltaX)) {
+      swipe = 'page'
+      return
+    }
+    engaged = true
     event.preventDefault()
-    zoom = clamp(zoom * Math.exp(-clamp(event.deltaY, -40, 40) * 0.01), 1, MAX_ZOOM)
-    invalidate()
   }
+  const leave = () => { engaged = false }
+
+  // Two fingers on a touchscreen move and pinch at once. One finger spins, or scrolls the page.
+  let fingers: { x: number; y: number; apart: number } | null = null
+  const measure = ([a, b]: Touch[]) => ({
+    x: (a.clientX + b.clientX) / 2,
+    y: (a.clientY + b.clientY) / 2,
+    apart: Math.max(Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), 20),
+  })
+  const touch = (event: TouchEvent) => {
+    if (event.touches.length !== 2) {
+      fingers = null
+      return
+    }
+    if (event.cancelable) event.preventDefault()
+    drag = null
+    const now = measure(Array.from(event.touches))
+    if (fingers && event.type === 'touchmove') {
+      setZoom(zoom * now.apart / fingers.apart)
+      slide(fingers.x - now.x, fingers.y - now.y)
+    }
+    fingers = now
+  }
+
   box.addEventListener('pointerdown', down)
   box.addEventListener('pointermove', move)
   box.addEventListener('pointerup', up)
   box.addEventListener('pointercancel', up)
   box.addEventListener('keydown', key)
   box.addEventListener('wheel', wheel, { passive: false })
+  box.addEventListener('pointerleave', leave)
+  box.addEventListener('touchstart', touch, { passive: false })
+  box.addEventListener('touchmove', touch, { passive: false })
+  box.addEventListener('touchend', touch, { passive: false })
+  box.addEventListener('touchcancel', touch, { passive: false })
   canvas.addEventListener('webglcontextrestored', invalidate)
   const observer = new ResizeObserver(resize)
   observer.observe(box)
 
+  const reset = (animate: boolean) => {
+    if (!subject) return
+    const to = subject.heading
+    tilt = subject.tilt.start
+    zoom = 1
+    panX = panZ = 0
+    spin = 0
+    intro = animate ? { from: to - 0.9, to, start: performance.now() } : null
+    heading = animate ? to - 0.9 : to
+    onMoved(false)
+    resize()
+  }
+
   return {
-    show(model: Model, assets: Assets) {
-      if (terrain) {
-        scene.remove(terrain.group)
-        terrain.dispose()
+    show(next: Subject) {
+      if (subject) {
+        scene.remove(subject.group)
+        disposeOf(subject)
       }
-      terrain = buildTerrain(model, assets)
-      scene.add(terrain.group)
-      outline = terrain.outline
+      subject = next
+      scene.add(subject.group)
       framed = { tilt: NaN, aspect: NaN, distance: 8, middle: 0 }
-      const to = radians(model.heading)
-      tilt = TILT.start
-      zoom = 1
-      spin = 0
       // A short turn on arrival shows that it's a 3D model.
-      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      intro = still ? null : { from: to - 0.9, to, start: performance.now() }
-      heading = still ? to : to - 0.9
-      resize()
+      reset(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     },
+    reset: () => reset(false),
     destroy() {
       cancelAnimationFrame(queued)
       observer.disconnect()
@@ -328,7 +499,12 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
       box.removeEventListener('pointercancel', up)
       box.removeEventListener('keydown', key)
       box.removeEventListener('wheel', wheel)
-      terrain?.dispose()
+      box.removeEventListener('pointerleave', leave)
+      box.removeEventListener('touchstart', touch)
+      box.removeEventListener('touchmove', touch)
+      box.removeEventListener('touchend', touch)
+      box.removeEventListener('touchcancel', touch)
+      if (subject) disposeOf(subject)
       renderer.dispose()
       renderer.forceContextLoss()
       canvas.remove()
@@ -336,16 +512,28 @@ function createViewer(box: HTMLElement, onTurn: () => void) {
   }
 }
 
-export default function HikeModel({ hike, next }: { hike: Hike; next?: Hike }) {
+interface HikeModelProps {
+  /** The hike to show, or null for the globe. */
+  hike: Hike | null
+  /** Loaded ahead, so the next arrow feels instant. */
+  next: Hike
+  places: Place[]
+  onPlace: (place: Place) => void
+}
+
+export default function HikeModel({ hike, next, places, onPlace }: HikeModelProps) {
   const boxRef = useRef<HTMLDivElement>(null)
+  const labelsRef = useRef<HTMLDivElement>(null)
   const viewer = useRef<ReturnType<typeof createViewer> | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [turned, setTurned] = useState(false)
+  const [moved, setMoved] = useState(false)
+  const [onGlobe, setOnGlobe] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     try {
-      viewer.current = createViewer(boxRef.current!, () => setTurned(true))
+      viewer.current = createViewer(boxRef.current!, labelsRef.current!, () => setTurned(true), setMoved)
     } catch {
       setStatus('error') // no WebGL
     }
@@ -358,16 +546,19 @@ export default function HikeModel({ hike, next }: { hike: Hike; next?: Hike }) {
   useEffect(() => {
     if (!viewer.current) return
     let current = true
-    const model = models[hike.num]
-    // The last hike stays up until the new one is ready.
-    loadAssets(model).then(assets => {
+    // What was there stays up until the new one is ready.
+    const subject = hike
+      ? loadAssets(models[hike.num]).then(assets => () => buildTerrain(models[hike.num], assets))
+      : loadGlobe().then(photo => () => buildGlobe(photo, places))
+    subject.then(build => {
       if (!current || !viewer.current) return
-      viewer.current.show(model, assets)
+      viewer.current.show(build())
+      setOnGlobe(!hike)
       setStatus('ready')
-      if (next) loadAssets(models[next.num]).catch(() => {})
+      loadAssets(models[next.num]).catch(() => {})
     }).catch(() => { if (current) setStatus('error') })
     return () => { current = false }
-  }, [hike, next, attempt])
+  }, [hike, next, places, attempt])
 
   return (
     <div className="relative h-full bg-[#F2F0E5] dark:bg-[#1C1B1A]">
@@ -375,14 +566,22 @@ export default function HikeModel({ hike, next }: { hike: Hike; next?: Hike }) {
         ref={boxRef}
         tabIndex={status === 'ready' ? 0 : -1}
         role="img"
-        aria-label={`3D terrain model of ${hike.name}. Drag or use the arrow keys to turn it.`}
+        aria-label={`${hike ? `3D terrain model of ${hike.name}` : 'Globe showing where the hikes are'}. Drag or use the arrow keys to turn it.`}
         className={`absolute inset-0 touch-pan-y select-none cursor-grab active:cursor-grabbing transition-opacity duration-300 ${status === 'ready' ? '' : 'opacity-0'}`}
       />
+      <div ref={labelsRef} className={`pointer-events-none absolute inset-0 overflow-hidden ${status === 'ready' && onGlobe ? '' : 'hidden'}`}>
+        {places.map(place => (
+          <button key={place.label} type="button" onClick={() => onPlace(place)} className="group pointer-events-auto absolute left-0 top-0 whitespace-nowrap pt-7 text-sm font-medium text-white">
+            <span className="block rounded-md bg-[#100F0F]/80 px-2.5 py-1.5 group-hover:bg-[#100F0F]">{place.label}{place.count > 1 && <span className="text-white/75"> · {place.count} hikes</span>}</span>
+          </button>
+        ))}
+      </div>
       {status === 'loading' && <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-[#6F6E69] dark:text-[#878580]">Loading the terrain…</p>}
-      {status === 'ready' && <p aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-[#6F6E69] dark:text-[#878580] transition-opacity duration-500 ${turned ? 'opacity-0' : ''}`}>Drag to look around</p>}
+      {status === 'ready' && <p aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-3 text-center text-sm text-[#6F6E69] dark:text-[#878580] transition-opacity duration-500 ${turned || moved ? 'opacity-0' : ''}`}>{onGlobe ? 'Drag to spin' : 'Drag to turn, two fingers to move'}</p>}
+      {status === 'ready' && moved && <button type="button" onClick={() => viewer.current?.reset()} className="absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#100F0F]/80 px-4 py-2 text-sm font-medium text-white hover:bg-[#100F0F]">Reset view</button>}
       {status === 'error' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-          <p className="text-lg font-semibold">The terrain couldn&apos;t load.</p>
+          <p className="text-lg font-semibold">The 3D view couldn&apos;t load.</p>
           <p className="text-sm text-[#6F6E69] dark:text-[#878580]">The details and photos still work.</p>
           <button type="button" onClick={() => { setStatus('loading'); setAttempt(value => value + 1) }} className="text-sm rounded-full border border-[#C8C6BA] dark:border-[#575653] px-4 py-1.5 hover:bg-[#E6E4D9]/50 dark:hover:bg-[#282726]">Try again</button>
         </div>

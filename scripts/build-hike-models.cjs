@@ -3,6 +3,7 @@
 // Writes public/hike-models/hike-N.{jpg,bin} and lib/generated/hike-models.json.
 //   imagery:   Sentinel-2 cloudless 2016 by EOX, CC BY 4.0 (later years are non-commercial only)
 //   elevation: Terrain Tiles on AWS (Mapzen / Tilezen)
+//   globe:     NASA Blue Marble, public domain. `--globe` bakes only this one.
 const fs = require('fs')
 const path = require('path')
 const sharp = require('sharp')
@@ -173,7 +174,6 @@ async function build(hike, index) {
   }
   const name = `hike-${index + 1}`
   const out = path.join(root, 'public/hike-models')
-  fs.mkdirSync(out, { recursive: true })
   const jpg = await sharp(photo, { raw: { width: IMAGE, height: IMAGE, channels: 3 } }).jpeg({ quality: 80, mozjpeg: true }).toFile(path.join(out, `${name}.jpg`))
   const packed = new Uint16Array(grid.length)
   grid.forEach((v, i) => { packed[i] = Math.round((v - min) / (max - min) * 65535) })
@@ -193,7 +193,16 @@ async function build(hike, index) {
   }]
 }
 
+async function buildGlobe() {
+  const url = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=BlueMarble_ShadedRelief_Bathymetry&STYLES=&SRS=EPSG:4326&BBOX=-180,-90,180,90&WIDTH=4096&HEIGHT=2048&FORMAT=image/jpeg'
+  const { size } = await sharp(await get(url)).jpeg({ quality: 76, mozjpeg: true }).toFile(path.join(root, 'public/hike-models/earth.jpg'))
+  console.log(`Globe | ${Math.round(size / 1024)} KB`)
+}
+
 ;(async () => {
+  fs.mkdirSync(path.join(root, 'public/hike-models'), { recursive: true })
+  await buildGlobe()
+  if (process.argv.includes('--globe')) return
   const models = {}
   for (const [index, hike] of hikes.entries()) {
     const [num, model] = await build(hike, index)
