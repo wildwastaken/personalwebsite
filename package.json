@@ -10,20 +10,20 @@
     "lint": "next lint"
   },
   "dependencies": {
-    "@vis.gl/react-mapbox": "^8.1.0",
     "clsx": "^2.0.0",
     "lucide-react": "^0.292.0",
-    "mapbox-gl": "^3.15.0",
     "next": "14.2.33",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "shiki": "1.22.2",
-    "tailwind-merge": "^3.3.1"
+    "tailwind-merge": "^3.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/react": "^18.2.0",
     "@types/react-dom": "^18.2.0",
+    "@types/three": "^0.187.0",
     "autoprefixer": "^10.4.0",
     "baseline-browser-mapping": "^2.10.18",
     "eslint": "^8.0.0",
